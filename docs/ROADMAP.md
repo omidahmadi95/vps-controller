@@ -50,9 +50,21 @@ notification channel at all, so switching it off removed no alerting.
 - The parallel-run record has no unexplained missed checks, restarts or alert discrepancies.
 - Uptime Kuma is not removed before explicit approval after the observation period.
 
-## Phase 1 — Problem-first overview (active)
+## Phase 1 — Problem-first overview (complete, 2026-11-28)
 
 Create a mobile-first overview of active service incidents, degraded containers and data freshness. Do not add synthetic metrics or decorative charts.
+
+### Result
+
+- `GET /api/overview` and the default "Übersicht" tab: verdict (needs attention / unclear / calm), incident cards
+  with cause and duration, source freshness, and outages of the last seven days at the alerting threshold.
+- An unreachable Docker source makes the verdict "unclear", never calm; verified live by cutting the connection.
+- The seven-day query reads only failures plus the first success after each run (70 instead of ~72,000 rows).
+- Tests: backend 117, frontend 41, Playwright e2e 16 (Chromium and WebKit, desktop and phone) in CI.
+- Live: the first real deploy surfaced two containers killed at a host shutdown; once they were removed the
+  overview showed "calm" against real data. The owner opened it on a phone over the private network.
+- Known limit: the application has no login of its own; private-network reachability is its only protection
+  until Phase 5.
 
 ## Phase 2 — Selected Prometheus metrics (planned)
 
