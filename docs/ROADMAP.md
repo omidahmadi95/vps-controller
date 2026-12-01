@@ -66,9 +66,18 @@ Create a mobile-first overview of active service incidents, degraded containers 
 - Known limit: the application has no login of its own; private-network reachability is its only protection
   until Phase 5.
 
-## Phase 2 — Selected Prometheus metrics (planned)
+## Phase 2 — Selected Prometheus metrics (complete, 2026-12-01)
 
 Add CPU, memory, disk and system-load time series through the Prometheus HTTP API. Keep Grafana for deeper analysis.
+
+### Result
+
+- `GET /api/system` and the "System" tab: free root disk, available memory, CPU busy and one-minute load over
+  24 hours in five-minute steps; one switchable chart, readings older than ten minutes shown as unknown.
+- Fixed server-side queries only; samples count only while the exporter is up, so a dead exporter is a gap, not
+  a frozen value. An unreachable Prometheus returns 503 and never affects the overview or the checks.
+- The application reaches Prometheus over a dedicated private network; Prometheus stays unpublished.
+- Tests: backend 132, frontend 55, Playwright e2e 28. Verified live on a phone-sized screen with real data.
 
 ## Phase 3 — Expected-versus-actual drift (planned)
 
