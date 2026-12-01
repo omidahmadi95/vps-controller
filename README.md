@@ -7,6 +7,10 @@ Spring Boot reads the container list from the Docker Engine API, turns Docker's 
 status into one unambiguous state; separately it probes configured HTTP endpoints on a schedule, keeps their
 state and history in PostgreSQL and alerts on a state change. A React page lists the problems first.
 
+## System: host metrics
+
+Set `PROMETHEUS_URL` to a private Prometheus endpoint reachable **from the backend**, not the browser. The System tab shows available root disk space, available RAM, CPU utilisation and one-minute load for a single host. Select a metric to view its last 24 hours in five-minute steps. Missing samples leave gaps; readings older than ten minutes are not presented as current. If Prometheus is unavailable or unconfigured, `GET /api/system` returns 503 without disabling checks or the overview. No additional metrics database or public Prometheus port is required.
+
 ## Container states (V1)
 
 | State | Meaning |

@@ -105,3 +105,12 @@ export interface OverviewReport {
   sources: OverviewSource[]
   recentOutages: RecentOutage[]
 }
+
+export type MetricKey = 'diskFreeBytes' | 'memoryAvailableBytes' | 'cpuPercent' | 'load1'
+/** [unix seconds, value]; 24 h at a 5 min step, gaps left out. */
+export type MetricPoint = [number, number]
+
+export interface SystemReport {
+  checkedAt: string
+  series: Record<MetricKey, MetricPoint[]>
+}

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import { bucketClass, countBy, duration, hostOf, loadChecks, loadContainers, loadHistory, loadOverview, overviewCounts, pct, sinceText, verdictText } from './load'
+import { bucketClass, countBy, duration, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, verdictText } from './load'
 import { Readout } from './state'
 import { ChecksView } from './ChecksView'
 import { ContainersView } from './ContainersView'
 import { OverviewView } from './OverviewView'
-import type { ChecksReport, ContainerReport, HistoryBucket, Load, OverviewReport, OverviewSource } from './types'
+import { SystemView } from './SystemView'
+import type { ChecksReport, ContainerReport, HistoryBucket, Load, OverviewReport, OverviewSource, SystemReport } from './types'
 
 const respond = (status: number, body: unknown) =>
   (async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })) as typeof fetch
@@ -267,5 +268,103 @@ describe('OverviewView', () => {
     const html = renderToStaticMarkup(createElement(OverviewView, { load: { kind: 'unreachable', detail: 'refused', checkedAt: '2026-11-28T07:12:04Z' }, onShowDienste: () => {} }))
     expect(html).toContain('role="alert"')
     expect(html).not.toContain('Nichts gestört')
+  })
+})
+
+// synthetic 24 h at a 5 min step, ending at the report time
+const sysAt = '2026-11-30T12:00:00Z'
+const sysEnd = Date.parse(sysAt) / 1000
+const run = (n: number, v: (i: number) => number, endOffset = 0): [number, number][] =>
+  Array.from({ length: n }, (_, i) => [sysEnd - endOffset - (n - 1 - i) * 300, v(i)])
+const systemReport: SystemReport = {
+  checkedAt: sysAt,
+  series: {
+    diskFreeBytes: run(288, () => 12_300_000_000),
+    memoryAvailableBytes: run(288, (i) => 2_000_000_000 + i * 1_000_000),
+    cpuPercent: run(288, (i) => (i % 10) * 3.5),
+    load1: run(288, () => 0.42),
+  },
+}
+
+describe('loadSystem', () => {
+  it('returns the report on 200', async () => {
+    expect(await loadSystem(respond(200, systemReport))).toMatchObject({ kind: 'ok' })
+  })
+  it('empty series are still a report', async () => {
+    const empty = { checkedAt: sysAt, series: { diskFreeBytes: [], memoryAvailableBytes: [], cpuPercent: [], load1: [] } }
+    expect((await loadSystem(respond(200, empty))).kind).toBe('ok')
+  })
+  it('503 is unreachable with its detail', async () => {
+    expect(await loadSystem(respond(503, { detail: 'Metrikquelle nicht erreichbar' })))
+      .toMatchObject({ kind: 'unreachable', detail: 'Metrikquelle nicht erreichbar' })
+  })
+  it('a 200 with a missing series is unreachable, not a half chart', async () => {
+    const { load1: _, ...partial } = systemReport.series
+    expect((await loadSystem(respond(200, { checkedAt: sysAt, series: partial }))).kind).toBe('unreachable')
+  })
+  it('non-JSON and network error are unreachable', async () => {
+    expect((await loadSystem(respond(200, '<html>'))).kind).toBe('unreachable')
+    expect((await loadSystem(fail)).kind).toBe('unreachable')
+  })
+})
+
+describe('latest', () => {
+  it('is the last value while it is at most ten minutes old', () => {
+    expect(latest(run(3, (i) => i), sysAt)).toEqual({ value: 2, at: sysEnd })
+    expect(latest(run(3, (i) => i, 600), sysAt).value).toBe(2)
+  })
+  it('is unknown past ten minutes but keeps the time of the last point', () => {
+    expect(latest(run(3, (i) => i, 601), sysAt)).toEqual({ value: null, at: sysEnd - 601 })
+  })
+  it('is unknown without any point', () => {
+    expect(latest([], sysAt)).toEqual({ value: null, at: null })
+  })
+})
+
+describe('segments', () => {
+  it('keeps a 5 min step joined and splits a gap over ten minutes', () => {
+    const pts: [number, number][] = [[0, 1], [300, 1], [900, 1], [1501, 1], [1800, 1]]
+    expect(segments(pts).map((r) => r.length)).toEqual([3, 2])
+    expect(segments([])).toEqual([])
+  })
+})
+
+describe('metricText', () => {
+  it('reads bytes as GB, CPU as percent and load as a plain number', () => {
+    expect(metricText('diskFreeBytes', 12_300_000_000)).toBe('12,3 GB')
+    expect(metricText('cpuPercent', 7.25)).toMatch(/^7,[23] %$/)
+    expect(metricText('load1', 0.42)).toBe('0,42')
+  })
+})
+
+describe('SystemView', () => {
+  it('shows four readings and one labelled 24 h line', () => {
+    const html = renderToStaticMarkup(createElement(SystemView, { load: { kind: 'ok', report: systemReport } }))
+    expect(html).toContain('Disk frei (/)')
+    expect(html).toContain('12,3 GB')
+    expect(html).toContain('0,42')
+    expect(html.split('<polyline').length - 1).toBe(1)
+    expect(html).toContain('role="img"')
+    expect(html).toContain('aria-label="CPU belegt, letzte 24 Stunden: tiefster Wert 0,0 %, höchster 31,5 %')
+  })
+  it('a stale or empty series reads Unbekannt, never a last good number', () => {
+    const report = { ...systemReport, series: { ...systemReport.series, load1: run(10, () => 9.99, 3600), cpuPercent: [] } }
+    const html = renderToStaticMarkup(createElement(SystemView, { load: { kind: 'ok', report } }))
+    expect(html.split('Unbekannt').length - 1).toBe(2)
+    expect(html).not.toContain('9,99')
+    expect(html).toContain('zuletzt')
+    expect(html).toContain('keine Daten')
+    expect(html).toContain('Keine Messwerte in den letzten 24 Stunden')
+  })
+  it('a gap over ten minutes stays open in the line', () => {
+    const cpu = [...run(12, () => 5, 7200), ...run(12, () => 6)]
+    const html = renderToStaticMarkup(createElement(SystemView, { load: { kind: 'ok', report: { ...systemReport, series: { ...systemReport.series, cpuPercent: cpu } } } }))
+    expect(html.split('<polyline').length - 1).toBe(2)
+  })
+  it('loading is a skeleton and a failed API is an alert', () => {
+    expect(renderToStaticMarkup(createElement(SystemView, { load: { kind: 'loading' } as Load<SystemReport> }))).toContain('skel')
+    const html = renderToStaticMarkup(createElement(SystemView, { load: { kind: 'unreachable', detail: 'Metrikquelle nicht erreichbar', checkedAt: sysAt } }))
+    expect(html).toContain('role="alert"')
+    expect(html).not.toContain('GB')
   })
 })

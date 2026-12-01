@@ -1,4 +1,4 @@
-import type { CheckHistory, ChecksReport, ContainerReport, HistoryBucket, Load, OverviewCounts, OverviewReport, OverviewStatus } from './types'
+import type { CheckHistory, ChecksReport, ContainerReport, HistoryBucket, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemReport } from './types'
 
 /** Any answer that is not the expected report counts as unreachable — never a silent empty list. */
 async function loadReport<T>(
@@ -29,6 +29,44 @@ export const loadChecks = (fetchFn: typeof fetch = fetch): Promise<Load<ChecksRe
 
 export const loadOverview = (fetchFn: typeof fetch = fetch): Promise<Load<OverviewReport>> =>
   loadReport('/api/overview', (b) => typeof b.status === 'string' && Array.isArray(b.incidents), fetchFn)
+
+const METRICS: MetricKey[] = ['diskFreeBytes', 'memoryAvailableBytes', 'cpuPercent', 'load1']
+
+export const loadSystem = (fetchFn: typeof fetch = fetch): Promise<Load<SystemReport>> =>
+  loadReport('/api/system', (b) => {
+    const series = b.series as Record<string, unknown> | null | undefined
+    return typeof b.checkedAt === 'string' && !!series && METRICS.every((k) => Array.isArray(series[k]))
+  }, fetchFn)
+
+/** A point older than this is not "now", and a step wider than this is a gap, never a bridged line. */
+export const STALE_SECONDS = 600
+
+/** Last value, or null when there is none or it is older than ten minutes before the report time. */
+export function latest(points: MetricPoint[], checkedAt: string): { value: number | null; at: number | null } {
+  const last = points.at(-1)
+  if (!last) return { value: null, at: null }
+  return { value: new Date(checkedAt).getTime() / 1000 - last[0] > STALE_SECONDS ? null : last[1], at: last[0] }
+}
+
+/** Points split into line runs wherever two samples are more than ten minutes apart. */
+export function segments(points: MetricPoint[]): MetricPoint[][] {
+  const runs: MetricPoint[][] = []
+  points.forEach((p, i) => {
+    if (i === 0 || p[0] - points[i - 1][0] > STALE_SECONDS) runs.push([p])
+    else runs[runs.length - 1].push(p)
+  })
+  return runs
+}
+
+// de-CH formats decimals with a point; the UI reads a comma like pct() below
+const num = (v: number, digits: number) => v.toFixed(digits).replace('.', ',')
+
+/** Metric value as read on the panel: bytes as GB, CPU as %, load as a plain number (not a percentage). */
+export function metricText(key: MetricKey, v: number): string {
+  if (key === 'cpuPercent') return `${num(v, 1)} %`
+  if (key === 'load1') return num(v, 2)
+  return `${num(v / 1e9, 1)} GB`
+}
 
 /** 24 h history buckets for one check; null when the strip cannot be shown (kept out of the page state). */
 export async function loadHistory(id: number, fetchFn: typeof fetch = fetch): Promise<HistoryBucket[] | null> {

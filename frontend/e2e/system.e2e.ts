@@ -1,0 +1,62 @@
+import { expect, test, type Page } from '@playwright/test'
+
+// Synthetic data only: this repository is public.
+const checkedAt = '2026-11-30T12:00:00Z'
+const end = Date.parse(checkedAt) / 1000
+const run = (n: number, v: (i: number) => number, endOffset = 0) =>
+  Array.from({ length: n }, (_, i) => [end - endOffset - (n - 1 - i) * 300, v(i)])
+
+const full = {
+  checkedAt,
+  series: {
+    diskFreeBytes: run(288, () => 12_300_000_000),
+    memoryAvailableBytes: run(288, () => 2_100_000_000),
+    cpuPercent: [...run(100, (i) => i % 30, 50_000), ...run(150, (i) => 10 + (i % 5))],
+    load1: run(288, () => 0.42),
+  },
+}
+
+async function open(page: Page, system: { status: number; json: object }) {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('503')) errors.push(m.text()) })
+  await page.route('**/api/overview', (r) => r.fulfill({ json: { checkedAt, status: 'CALM', counts: { problem: 0, uncertain: 0, ok: 1, stopped: 0, paused: 0 }, incidents: [], sources: [], recentOutages: [] } }))
+  await page.route('**/api/system', (r) => r.fulfill(system))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'System' }).click()
+  return errors
+}
+
+const noHorizontalOverflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
+
+test('System: vier Werte, eine 24-h-Kurve mit offener Lücke, Wechsel per Tastatur', async ({ page }) => {
+  const errors = await open(page, { status: 200, json: full })
+  await expect(page.getByRole('button', { name: /Disk frei \(\/\).*12,3 GB/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Last \(1 min\).*0,42/ })).toBeVisible()
+  await expect(page.getByRole('img', { name: /^CPU belegt, letzte 24 Stunden/ })).toBeVisible()
+  await expect(page.locator('.chart polyline')).toHaveCount(2)
+  expect(await noHorizontalOverflow(page)).toBe(true)
+  // shortcut: focus set directly, because WebKit skips buttons on Tab unless the OS keyboard-navigation setting is on
+  await page.getByRole('button', { name: /RAM verfügbar/ }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: /RAM verfügbar/ })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('img', { name: /^RAM verfügbar, letzte 24 Stunden/ })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('System: veraltete und leere Reihen sind Unbekannt', async ({ page }) => {
+  const errors = await open(page, { status: 200, json: { checkedAt, series: { ...full.series, load1: run(20, () => 9.99, 3600), cpuPercent: [] } } })
+  await expect(page.getByText('Unbekannt')).toHaveCount(2)
+  await expect(page.getByText('9,99')).toHaveCount(0)
+  await expect(page.getByText('Keine Messwerte in den letzten 24 Stunden')).toBeVisible()
+  expect(await noHorizontalOverflow(page)).toBe(true)
+  expect(errors).toEqual([])
+})
+
+test('System: Quelle weg ist ein Alarm, keine Zahlen', async ({ page }) => {
+  const errors = await open(page, { status: 503, json: { title: 'Service Unavailable', status: 503, detail: 'Metrikquelle nicht erreichbar' } })
+  await expect(page.getByRole('alert')).toContainText('Metrikquelle nicht erreichbar')
+  await expect(page.getByText('GB')).toHaveCount(0)
+  expect(errors).toEqual([])
+})

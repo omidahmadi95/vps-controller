@@ -20,6 +20,8 @@ services:
       # Read-only Docker state (V1) through the socket proxy, over the shared proxy network.
       VPS_DOCKER_URL: http://docker-socket-proxy:2375
       VPS_CHECKS_FILE: /checks.yml
+      # Optional Prometheus HTTP API for the System tab; empty = the tab answers 503, nothing else changes.
+      PROMETHEUS_URL: ${PROMETHEUS_URL:-}
       HEARTBEAT_URL: ${HEARTBEAT_URL:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
