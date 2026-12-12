@@ -26,6 +26,28 @@ const HOST: [keyof HostSnapshot, string, 'rate' | 'percent' | 'load' | 'duration
   ['inodesUsedPercent', 'Inodes belegt', 'percent'],
 ]
 
+/**
+ * Capacity rows pair the newest range sample with the snapshot total, so a free figure carries its reference:
+ * "10,0 GB" alone says nothing, "10,0 GB von 102,9 GB" is the sentence an operator needs.
+ */
+function capacityRows(report: SystemReport) {
+  const at = report.checkedAt
+  const total = report.host ?? {}
+  const swapTotal = total.swapTotalBytes ?? null
+  const swapUsed = latest(report.series.swapUsedPercent ?? [], at).value
+  const raw = [
+    { label: 'Speicher (/)', total: total.diskTotalBytes ?? null, free: latest(report.series.diskFreeBytes ?? [], at).value },
+    { label: 'Arbeitsspeicher', total: total.memoryTotalBytes ?? null, free: latest(report.series.memoryAvailableBytes ?? [], at).value },
+    { label: 'Swap', total: swapTotal, free: swapUsed == null || swapTotal == null ? null : swapTotal * (1 - swapUsed / 100) },
+  ]
+  return raw.map((r) => {
+    const used = r.total != null && r.free != null ? r.total - r.free : null
+    // Capacity is context, not state: the bar stays neutral and no threshold is invented here.
+    const share = used != null && r.total ? Math.min(100, Math.max(0, (used / r.total) * 100)) : null
+    return { ...r, used, share }
+  })
+}
+
 export function SystemView({ load, range = '24h', onRangeChange }: {
   load: Load<SystemReport>; range?: SystemRange; onRangeChange?: (range: SystemRange) => void
 }) {
@@ -64,7 +86,23 @@ export function SystemView({ load, range = '24h', onRangeChange }: {
               <TimeChart name={METRIC[shown]} metric={shown} points={points} top={top} range={range} checkedAt={report.checkedAt} />
             </section>
             <section className="sys-host" aria-labelledby="system-host-heading">
-              <h2 id="system-host-heading">Host-Messwerte <span>Momentaufnahme</span></h2>
+              <h2 id="system-host-heading">Host <span>Momentaufnahme</span></h2>
+              <dl className="sys-capacity">
+                {capacityRows(report).map((r) => (
+                  <div key={r.label}>
+                    <dt>{r.label}</dt>
+                    <dd>
+                      <span>{r.used == null || r.total == null ? <span aria-label="Nicht verfügbar">—</span>
+                        : `${metricText('diskFreeBytes', r.used)} von ${metricText('diskFreeBytes', r.total)}`}</span>
+                      <span className="cap-free">{r.free != null ? `${metricText('diskFreeBytes', r.free)} frei` : ''}</span>
+                      {/* Decorative: the figures beside it already say how full the volume is. */}
+                      <span className="cap-bar" aria-hidden="true">
+                        <i style={{ width: `${r.share ?? 0}%` }} />
+                      </span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
               <dl>
                 {HOST.map(([key, label, format]) => {
                   const value = report.host?.[key]

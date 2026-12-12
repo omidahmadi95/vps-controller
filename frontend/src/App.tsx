@@ -9,6 +9,8 @@ import type { ChecksReport, ContainerReport, HistoryBucket, Load, OverviewReport
 
 type Tab = 'schichtbuch' | 'dienste' | 'stacks' | 'system'
 
+const TITLE: Record<Tab, string> = { schichtbuch: 'Schichtbuch', dienste: 'Dienste', stacks: 'Stacks', system: 'System' }
+
 const NAV: { tab: Tab; label: string; Icon: LucideIcon }[] = [
   { tab: 'schichtbuch', label: 'Schichtbuch', Icon: BookOpen },
   { tab: 'dienste', label: 'Dienste', Icon: Globe },
@@ -118,6 +120,11 @@ export default function App() {
       <main>
         <div className="mhead">
           <p className="wordmark"><span className="glyph" aria-hidden="true" />VPS Controller</p>
+        </div>
+
+        {/* One page header for every view: the title on the left, the only reload button on the right. */}
+        <div className="page-h">
+          {tab !== 'schichtbuch' && <h1>{TITLE[tab]}</h1>}
           <button type="button" className="btn" onClick={() => void refresh()} disabled={busy} aria-busy={busy}>
             {busy ? 'Lädt …' : 'Neu laden'}
           </button>
@@ -126,18 +133,15 @@ export default function App() {
         {tab === 'schichtbuch' ? <OverviewView load={overview} onShowDienste={() => setTab('dienste')} />
           : tab === 'dienste' ? (
             <>
-              <div className="page-h"><h1>Dienste</h1><span className="sub">{checks.kind === 'ok' ? `${checks.report.checks.length} Prüfungen` : ''}</span></div>
               <ChecksView load={checks} history={history} />
             </>
           )
             : tab === 'stacks' ? (
               <>
-                <div className="page-h"><h1>Stacks</h1><span className="sub">Docker, nur lesend</span></div>
                 <ContainersView load={containers} />
               </>
             ) : (
               <>
-                <div className="page-h"><h1>System</h1></div>
                 <SystemView load={system} range={systemRange} onRangeChange={(range) => {
                   if (range === systemRange) return
                   invalidateSystem()

@@ -25,6 +25,12 @@
 .sys-stats dt { color: var(--text-2); }
 .sys-stats dd { margin: 0; font-family: var(--mono); }
 .sys-host h2 span { font-size: 12px; color: var(--text-3); font-weight: 400; display: inline-block; margin-left: 8px; }
+.sys-capacity > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+.sys-capacity dd { display: grid; justify-items: end; gap: 6px; }
+.sys-capacity .cap-free { color: var(--text-3); }
+/* 4px neutral bar: capacity is context, not state — no invented threshold colours it. */
+.cap-bar { display: block; width: min(200px, 40vw); height: 4px; border-radius: 2px; background: var(--sunk); overflow: hidden; }
+.cap-bar i { display: block; height: 100%; background: var(--text-2); }
 .sys-host dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; margin: 0; }
 .sys-host dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .sys-host dt { font-size: 12px; color: var(--text-2); }
@@ -37,7 +43,13 @@
   .sys-readings .metric { padding: 12px; min-height: 108px; }
   .sys-readings .metric .v { font-size: 20px; }
   .sys-chart, .sys-host { padding: 12px; }
-  .sys-host dl { grid-template-columns: minmax(0, 1fr); }
+  .sys-capacity > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+.sys-capacity dd { display: grid; justify-items: end; gap: 6px; }
+.sys-capacity .cap-free { color: var(--text-3); }
+/* 4px neutral bar: capacity is context, not state — no invented threshold colours it. */
+.cap-bar { display: block; width: min(200px, 40vw); height: 4px; border-radius: 2px; background: var(--sunk); overflow: hidden; }
+.cap-bar i { display: block; height: 100%; background: var(--text-2); }
+.sys-host dl { grid-template-columns: minmax(0, 1fr); }
   .sys-ranges { width: 100%; }
   .sys-ranges button { flex: 1; }
   .sys .plot .u-legend { font-size: 12px; }

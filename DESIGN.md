@@ -104,6 +104,8 @@ the default and the font is chosen for glance-legibility.
 
 Restrained: an ink-tinted near-black ramp (paper ramp in light mode), three text roles, and colour only with meaning.
 
+- **The wordmark mark is the one place petrol is decoration.** Brand identity, not state; every state stays
+  text + shape.
 - **Petrol = now and selection, nothing else.** The Jetzt diamond, the live stamp value, the selected tab. Charts and
   historical traces are neutral grey; links are neutral with an underline.
 - **Red = open incident** (border tint, chip, rail node). **Amber = deviation / pressure** (drift, swap, certificate).

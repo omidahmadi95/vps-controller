@@ -8,6 +8,8 @@ export interface ContainerView {
   detail: string
   /** Compose project from the Docker label; null for containers started by hand. */
   stack: string | null
+  /** Explicit `vps-controller.category` label, or null when the container declares none. */
+  category?: 'agent' | 'app' | null
 }
 
 export interface ContainerReport {

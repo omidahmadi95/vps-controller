@@ -38,6 +38,8 @@
   --r-chip: 4px; --r-ctl: 4px; --r-card: 6px;
   --ease: ease-out;
   --dur: 100ms;
+  /* Sharp Instrument titles: same self-hosted family, tighter tracking. No second webfont. */
+  --heading: 'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --sans: 'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'Atkinson Hyperlegible Mono', ui-monospace, SFMono-Regular, 'SF Mono', Menlo, monospace;
 }
@@ -96,7 +98,7 @@ button, input, select, summary, a.btn { min-height: 44px; min-width: 44px; }
   padding: 20px 12px 16px; background: var(--side); border-right: 1px solid var(--line);
 }
 .wordmark { margin: 0 0 24px; padding: 0 8px; display: flex; gap: 8px; align-items: center; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
-.wordmark .glyph { position: relative; width: 18px; height: 18px; border-radius: 5px; background: var(--text); flex: none; }
+.wordmark .glyph { position: relative; width: 22px; height: 22px; border-radius: 6px; background: var(--accent); flex: none; }
 .wordmark .glyph::after { content: ''; position: absolute; left: 4px; right: 4px; top: 8px; height: 2px; border-radius: 1px; background: var(--bg); }
 .nav { display: grid; gap: 2px; }
 .nav button {
@@ -125,8 +127,9 @@ button, input, select, summary, a.btn { min-height: 44px; min-width: 44px; }
 
 main { min-width: 0; padding: 24px 24px 48px; }
 .view { max-width: 1360px; }
-.page-h { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 4px 0 20px; }
-.page-h h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.015em; }
+.page-h { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 20px; }
+.page-h .btn { margin-left: auto; }
+.page-h h1 { margin: 0; font-family: var(--heading); font-size: 22px; font-weight: 600; letter-spacing: -0.012em; }
 .page-h .sub { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
 .mhead { display: none; }
 
@@ -345,6 +348,12 @@ tr.row-warn td { background: var(--warn-bg); }
 }
 
 /* Local inspection controls; filtering never changes source data or the shell counters. */
+.check-summary { display: flex; flex-wrap: wrap; gap: 6px 24px; margin: 0 0 12px; padding: 0; }
+.check-summary div { display: flex; gap: 8px; align-items: baseline; }
+.check-summary dt { font-size: 12px; color: var(--text-2); }
+.check-summary dd { margin: 0; font-family: var(--mono); font-size: 14px; }
+.check-summary dd.bad { color: var(--bad-text); }
+.check-summary dd.warn { color: var(--warn-text); }
 .filterbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); }
 .filterbar label { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--text-2); }
 .filterbar .search-field { flex: 1 1 200px; }

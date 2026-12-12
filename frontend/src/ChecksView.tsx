@@ -29,6 +29,8 @@ export function ChecksView({ load, history }: { load: Load<ChecksReport>; histor
   const { checks } = load.report
   if (checks.length === 0) return <p className="empty">Keine Dienste konfiguriert</p>
   const needle = query.trim().toLocaleLowerCase('de-CH')
+  const measured = checks.map((c) => c.lastLatencyMs).filter((v): v is number => v != null)
+  const meanLatency = measured.length > 0 ? measured.reduce((a, b) => a + b, 0) / measured.length : null
   const priority = { DOWN: 0, PENDING: 1, UP: 2, PAUSED: 3 }
   const visible = checks.filter((c) => (state === 'all' || c.state === state)
     && `${c.name} ${c.url}`.toLocaleLowerCase('de-CH').includes(needle))
@@ -37,6 +39,16 @@ export function ChecksView({ load, history }: { load: Load<ChecksReport>; histor
       : priority[a.state] - priority[b.state])
   return (
     <>
+      {/* Numbers we can compute honestly: state counts and a mean of the measured latencies. A mean of the
+          per-service availability percentages would suggest a service-level figure the data does not carry. */}
+      <dl className="check-summary" aria-label="Übersicht der Prüfungen">
+        <div><dt>Prüfungen</dt><dd>{checks.length}</dd></div>
+        <div><dt>Erreichbar</dt><dd>{checks.filter((c) => c.state === 'UP').length}</dd></div>
+        {checks.some((c) => c.state === 'DOWN') && <div><dt>Ausgefallen</dt><dd className="bad">{checks.filter((c) => c.state === 'DOWN').length}</dd></div>}
+        {checks.some((c) => c.state === 'PENDING') && <div><dt>Unklar</dt><dd className="warn">{checks.filter((c) => c.state === 'PENDING').length}</dd></div>}
+        {checks.some((c) => c.state === 'PAUSED') && <div><dt>Pausiert</dt><dd>{checks.filter((c) => c.state === 'PAUSED').length}</dd></div>}
+        {meanLatency != null && <div><dt>Ø Antwortzeit</dt><dd>{Math.round(meanLatency)} ms</dd></div>}
+      </dl>
       <div className="filterbar" role="search" aria-label="Dienste filtern">
         <label className="search-field">Dienste suchen
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name oder Adresse" />

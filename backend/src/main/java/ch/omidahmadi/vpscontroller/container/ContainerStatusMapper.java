@@ -23,7 +23,7 @@ public class ContainerStatusMapper {
         String status = c.status() == null ? "" : c.status();
         String state = c.state() == null ? "" : c.state().toLowerCase(Locale.ROOT);
 
-        return switch (state) {
+        ContainerView base = switch (state) {
             case "running" -> running(name, image, status, stack);
             case "restarting" -> ContainerView.of(name, image, ContainerState.DEGRADED, "Startet wiederholt neu", stack);
             case "dead" -> ContainerView.of(name, image, ContainerState.DEGRADED, "Container ist tot (dead)", stack);
@@ -33,6 +33,7 @@ public class ContainerStatusMapper {
             case "removing" -> ContainerView.of(name, image, ContainerState.UNKNOWN, "Wird entfernt", stack);
             default -> ContainerView.of(name, image, ContainerState.UNKNOWN, "Unbekannter Docker-Zustand: " + (state.isEmpty() ? "leer" : state), stack);
         };
+        return base.withCategory(c.category());
     }
 
     private ContainerView running(String name, String image, String status, String stack) {

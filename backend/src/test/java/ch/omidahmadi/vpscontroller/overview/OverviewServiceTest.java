@@ -235,7 +235,7 @@ class OverviewServiceTest {
     }
 
     private static ContainerView container(String name, ContainerState state, String detail) {
-        return new ContainerView(name, "img:1", state, state.label(), detail, null);
+        return new ContainerView(name, "img:1", state, state.label(), detail, null, null);
     }
 
     private static Overview.Source source(Overview o, String name) {

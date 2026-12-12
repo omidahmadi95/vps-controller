@@ -73,4 +73,17 @@ class ContainerStatusMapperTest {
                 Map.of("com.docker.compose.project", "  "));
         assertThat(mapper.map(blank).stack()).isNull();
     }
+
+    @Test
+    void onlyAnExplicitCategoryLabelGroupsAContainer() {
+        DockerContainer labelled = new DockerContainer("abc", List.of("/agent-1"), "img", "running", "Up 1 hour",
+                Map.of("vps-controller.category", "agent"));
+        DockerContainer guessed = new DockerContainer("def", List.of("/agent-2"), "img", "running", "Up 1 hour", null);
+        DockerContainer nonsense = new DockerContainer("ghi", List.of("/x"), "img", "running", "Up 1 hour",
+                Map.of("vps-controller.category", "whatever"));
+
+        assertThat(mapper.map(labelled).category()).isEqualTo("agent");
+        assertThat(mapper.map(guessed).category()).isNull();
+        assertThat(mapper.map(nonsense).category()).isNull();
+    }
 }
