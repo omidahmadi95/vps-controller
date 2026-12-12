@@ -1,15 +1,18 @@
 import type { ContainerReport, ContainerView, Load } from './types'
-import { CONTAINER_ORDER, groupStacks } from './load'
+import { groupStacks } from './load'
 import { Alert, Skeleton, StateChip } from './state'
 
 const COLS = ['Zustand', 'Container', 'Image']
 
-/** Counts for one stack header: the worst label decides the tone, the rest just count. */
+/** The stack header states the worst thing in it, or that it is simply switched off. */
 function summary(items: ContainerView[]) {
-  const worst = CONTAINER_ORDER.find((label) => items.some((c) => c.label === label)) ?? 'Läuft'
-  const tone = worst === 'Gestört' || worst === 'Nicht erreichbar' ? 'bad' : worst === 'Unbekannt' ? 'warn' : 'ok'
+  const bad = items.filter((c) => c.state === 'DEGRADED' || c.state === 'UNREACHABLE').length
+  const unknown = items.filter((c) => c.state === 'UNKNOWN').length
   const running = items.filter((c) => c.state === 'RUNNING').length
-  return { worst, tone, running }
+  if (bad > 0) return { tone: 'bad' as const, text: bad === 1 ? '1 gestört' : `${bad} gestört` }
+  if (unknown > 0) return { tone: 'warn' as const, text: unknown === 1 ? '1 unklar' : `${unknown} unklar` }
+  if (running === 0) return { tone: 'muted' as const, text: `${items.length} gestoppt` }
+  return { tone: 'ok' as const, text: running === 1 ? '1 läuft' : `${running} laufen` }
 }
 
 export function ContainersView({ load }: { load: Load<ContainerReport> }) {
@@ -18,7 +21,7 @@ export function ContainersView({ load }: { load: Load<ContainerReport> }) {
   const { containers } = load.report
   if (containers.length === 0) return <p className="empty">Keine Container</p>
 
-  const groups = groupStacks(containers, CONTAINER_ORDER)
+  const groups = groupStacks(containers)
   return (
     <>
       <p className="page-h" style={{ margin: '0 0 16px' }}>
@@ -27,11 +30,11 @@ export function ContainersView({ load }: { load: Load<ContainerReport> }) {
       {groups.map(({ stack, items }) => {
         const s = summary(items)
         return (
-          <details className="card stack" key={stack} open={s.tone !== 'ok'}>
+          <details className="card stack" key={stack} open={s.tone === 'bad' || s.tone === 'warn'}>
             <summary>
               <span className={`chev`} aria-hidden="true">›</span>
               <b>{stack}</b>
-              <span className={`chip ${s.tone}`}>{s.tone === 'ok' ? `${s.running} laufen` : s.worst}</span>
+              <span className={`chip ${s.tone}`}>{s.text}</span>
             </summary>
             <div className="scroll">
               <table>

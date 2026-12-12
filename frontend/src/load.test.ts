@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import { CONTAINER_ORDER, ageText, bucketClass, byDay, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
+import { ageText, bucketClass, byDay, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
 import { Readout } from './state'
 import { ChecksView } from './ChecksView'
 import { ContainersView } from './ContainersView'
 import { OverviewView } from './OverviewView'
 import { SystemView } from './SystemView'
-import type { ChecksReport, ContainerReport, HistoryBucket, Load, OverviewReport, OverviewSource, SystemReport } from './types'
+import type { ChecksReport, ContainerReport, ContainerState, HistoryBucket, Load, OverviewReport, OverviewSource, SystemReport } from './types'
 
 const respond = (status: number, body: unknown) =>
   (async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })) as typeof fetch
@@ -236,8 +236,8 @@ describe('overviewCounts', () => {
 })
 
 describe('stackOf / groupStacks', () => {
-  const c = (name: string, label: string, stack: string | null = null) =>
-    ({ name, image: 'img', state: 'RUNNING' as const, label, detail: '', stack })
+  const c = (name: string, label: string, stack: string | null = null, state: ContainerState = 'RUNNING') =>
+    ({ name, image: 'img', state, label, detail: '', stack })
   it('trusts the Compose label over the name', () => {
     expect(stackOf(c('honcho-api-1', 'Läuft', 'honcho'))).toBe('honcho')
     expect(stackOf(c('honcho-redis-1', 'Läuft', 'honcho'))).toBe('honcho')
@@ -250,11 +250,19 @@ describe('stackOf / groupStacks', () => {
     const groups = groupStacks([
       c('honcho-api-1', 'Läuft', 'honcho'),
       c('honcho-redis-1', 'Läuft', 'honcho'),
-      c('honcho-db-1', 'Gestört', 'honcho'),
+      c('honcho-db-1', 'Gestört', 'honcho', 'DEGRADED'),
       c('manual', 'Läuft'),
-    ], CONTAINER_ORDER)
+    ])
     expect(groups.map((g) => g.stack)).toEqual(['honcho', 'Ohne Stack'])
     expect(groups[0].items).toHaveLength(3)
+  })
+  it('sorts a switched-off stack last, never above the running ones', () => {
+    const groups = groupStacks([
+      c('idle-1', 'Gestoppt', 'idle', 'STOPPED'),
+      c('live-1', 'Läuft', 'live'),
+      c('broken-1', 'Gestört', 'broken', 'DEGRADED'),
+    ])
+    expect(groups.map((g) => g.stack)).toEqual(['broken', 'live', 'idle'])
   })
 })
 

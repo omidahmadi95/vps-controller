@@ -180,17 +180,22 @@ export function stackOf(c: ContainerView): string | null {
   return m ? m[1] : null
 }
 
-/** Containers grouped by stack, most urgent group first; a group is as bad as its worst member. */
-export function groupStacks(containers: ContainerView[], order: string[]): { stack: string; items: ContainerView[] }[] {
+/**
+ * Containers grouped by stack, most urgent group first. A stack that is merely switched off is not urgent:
+ * it sorts last, behind everything running, so six idle stacks never push the live ones off the first screen.
+ */
+export function groupStacks(containers: ContainerView[]): { stack: string; items: ContainerView[] }[] {
   const groups = new Map<string, ContainerView[]>()
   for (const c of containers) {
     const key = stackOf(c) ?? 'Ohne Stack'
     groups.set(key, [...(groups.get(key) ?? []), c])
   }
-  const rank = (items: ContainerView[]) => Math.min(...items.map((c) => {
-    const i = order.indexOf(c.label)
-    return i < 0 ? order.length : i
-  }))
+  const rank = (items: ContainerView[]) => {
+    if (items.some((c) => c.state === 'DEGRADED' || c.state === 'UNREACHABLE')) return 0
+    if (items.some((c) => c.state === 'UNKNOWN')) return 1
+    if (items.some((c) => c.state === 'RUNNING')) return 2
+    return 3 // nothing running: intentionally off
+  }
   return [...groups]
     .map(([stack, items]) => ({ stack, items }))
     .sort((a, b) => rank(a.items) - rank(b.items) || a.stack.localeCompare(b.stack))
