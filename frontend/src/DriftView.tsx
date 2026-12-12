@@ -54,7 +54,7 @@ export function DriftView({ load }: { load: Load<DriftReport> }) {
         <h2 id="drift-h" className="sec">Soll gegen Ist</h2>
         <span className="hint">
           {findings.length === 0 ? `${agree} stimmen überein` : `${findings.length} ${findings.length === 1 ? 'Befund' : 'Befunde'} · ${agree} stimmen`}
-          {inventoryGeneratedAt && ` · Inventar ${dayLabel(inventoryGeneratedAt)} ${clock(inventoryGeneratedAt).slice(0, 5)}`}
+          {inventoryGeneratedAt && ` · Inventar ${dayLabel(inventoryGeneratedAt).replace(/^(Heute|Gestern)$/, (d) => d.toLowerCase())} ${clock(inventoryGeneratedAt).slice(0, 5)}`}
           {ruleSource === 'UNAVAILABLE' && ' · Alarmregel nicht lesbar'}
         </span>
       </div>

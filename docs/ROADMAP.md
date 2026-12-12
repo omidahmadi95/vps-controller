@@ -122,9 +122,21 @@ No new API endpoint: the same `/api/overview`, `/api/checks`, `/api/containers` 
 
 Keep the four destinations. Distinguish firing alerts from unavailable sources, provide local search and status filters without leaking identifiers into URLs, and keep causes visible on phones. Use one time window across host metrics with explicit sample age, capacity references and an optional I/O snapshot. Verify light and dark palettes, keyboard and touch, empty results, missing metrics, and the supported time windows against the actual exporter. No new monitoring agent or server write controls.
 
-## Phase 3 — Expected-versus-actual drift (planned)
+## Phase 3 — Expected-versus-actual drift (complete, 2026-12-13)
 
 Read the server inventory without write access and compare expected services with observed Docker state in tested Java domain logic.
+
+### Result
+
+- `GET /api/drift`: inventory intent (`agents.<key>.enabled`), the alert rule's expectation series and Docker,
+  compared in `DriftRules` (17-row table test). The inventory turned out to be generated from live state, so its
+  container list is a copy of reality, not intent; only the agent section carries intent.
+- First live run: 13 agent containers, 10 agree; the alert rule still expects one retired container and knows two
+  containers the inventory does not. Before, that showed only as one phantom critical alert.
+- Mounted read-only as a single file; no source failing silently (503 for inventory or Docker, "unbekannt" for the
+  rule).
+- Not covered: containers that are neither in the inventory's agent section nor in the rule are invisible to this
+  comparison — deriving "this is an agent" from a name is the guess the project forbids.
 
 ## Phase 4 — Incident timeline (planned)
 

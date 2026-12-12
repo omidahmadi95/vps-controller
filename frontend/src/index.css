@@ -356,7 +356,10 @@ tr.row-warn td { background: var(--warn-bg); }
 .drift-h h2.sec { margin: 0; }
 .drift-agent { display: block; font-size: 12px; }
 .drift-all { margin-top: 8px; }
-.drift-all > summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; color: var(--text-2); font-size: 13px; }
+.drift-all > summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; list-style: none; }
+.drift-all > summary::-webkit-details-marker { display: none; }
+.drift-all > summary::before { content: '▸'; font-size: 11px; transition: transform 150ms ease; }
+.drift-all[open] > summary::before { transform: rotate(90deg); }
 .drift-all > summary:hover { color: var(--text); }
 @media (max-width: 640px) {
   .drift-table table, .drift-table tbody { display: block; }
