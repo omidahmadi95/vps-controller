@@ -3,7 +3,8 @@ import { daysUntilFull, metricText, pct, sinceText } from './load'
 import { Alert } from './state'
 import './system.css'
 
-const gb = (v: number) => metricText('diskFreeBytes', v)
+// Boot partitions are a few hundred MB: in GB they would read "0,0 GB von 0,1 GB".
+const gb = (v: number) => (v < 1e9 ? `${Math.round(v / 1e6)} MB` : metricText('diskFreeBytes', v))
 
 function forecast(avail: number | null, perDay: number | null): string {
   if (perDay == null) return ''

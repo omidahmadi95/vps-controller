@@ -246,6 +246,7 @@ test('Laufwerke: belegt von gesamt, Prognose nur bei schrumpfendem Platz, unbeka
   await expect(row('/')).toContainText('90,0 GB von 100,0 GB')
   await expect(row('/')).toContainText('10,0 GB frei · voll in ~10 Tagen')
   await expect(row('/')).toContainText('Inodes 15,0 % belegt')
+  await expect(row('/boot')).toContainText('300 MB von 1,0 GB')
   await expect(row('/boot')).toContainText('kein Zuwachs')
   await expect(row('/data')).toContainText('—')
   expect(await noHorizontalOverflow(page)).toBe(true)
