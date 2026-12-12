@@ -35,9 +35,15 @@
 .sys-host dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .sys-host dt { font-size: 12px; color: var(--text-2); }
 .sys-host dd { font-family: var(--mono); font-size: 12px; margin: 0; }
+/* Laufwerke: one row per volume — name left, figures and a full-width bar right. */
+.sys-host dl.fs-list { grid-template-columns: minmax(0, 1fr); }
+.sys-host dl.fs-list > div { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(0, 3fr); align-items: center; gap: 8px 24px; padding: 14px 0; }
+.sys-host dl.fs-list > div:first-child { border-top: 0; padding-top: 0; }
 .fs-list dt { display: grid; gap: 4px; }
 .fs-mount { font-family: var(--mono); font-size: 14px; color: var(--text); }
-.fs-list > div { padding: 14px 0; }
+.sys-host .fs-list dd { display: grid; grid-template-columns: minmax(0, 1fr) auto; justify-items: start; gap: 6px 16px; }
+.fs-list dd > .cap-free { justify-self: end; }
+.fs-list .cap-bar { grid-column: 1 / -1; width: 100%; }
 .sys-panel { margin-left: auto; margin-right: 12px; }
 .sys-loading { display: grid; gap: 16px; padding: 20px; }
 @media (max-width: 1400px) { .sys-readings { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -48,6 +54,9 @@
   .sys-readings .metric .v { font-size: 20px; }
   .sys-chart, .sys-host { padding: 12px; }
   .sys-host dl { grid-template-columns: minmax(0, 1fr); }
+  .sys-host dl.fs-list > div { grid-template-columns: minmax(0, 1fr); }
+  .sys-host .fs-list dd { grid-template-columns: minmax(0, 1fr); }
+  .fs-list dd > .cap-free { justify-self: start; }
   .sys-ranges { width: 100%; }
   .sys-ranges button { flex: 1; }
   .sys .plot .u-legend { font-size: 12px; }
