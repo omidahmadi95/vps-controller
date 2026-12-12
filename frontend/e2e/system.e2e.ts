@@ -234,6 +234,14 @@ test('Stacks: ein Container-Name ergibt einen Stack, der schlechteste Zustand ö
   expect(await noHorizontalOverflow(page)).toBe(true)
   expect(errors).toEqual([])
 })
+// Synthetic /api/docker-disk: images 35 GB (5 GB unused), volumes 5 GB, no build cache recorded.
+const dockerDisk = { measuredAt: checkedAt, kinds: [
+  { key: 'images', count: 45, active: 41, sizeBytes: 35e9, reclaimableBytes: 5e9 },
+  { key: 'containers', count: 72, active: 57, sizeBytes: 0.1e9, reclaimableBytes: 0.1e6 },
+  { key: 'volumes', count: 44, active: 23, sizeBytes: 4.9e9, reclaimableBytes: 1e9 },
+  { key: 'buildCache', count: null, active: null, sizeBytes: null, reclaimableBytes: null },
+], images: [{ name: 'billing:2', sizeBytes: 2.1e9, users: 1 }, { name: 'web:1', sizeBytes: 0.4e9, users: 0 }],
+volumes: [{ name: 'billing_db', sizeBytes: 3e9, users: 1 }, { name: 'old_cache', sizeBytes: 0.9e9, users: 0 }] }
 test('Laufwerke: belegt von gesamt, Prognose nur bei schrumpfendem Platz, unbekannt bleibt leer', async ({ page }) => {
   const errors = await open(page, { status: 200, json: full })
   await expect(page.getByRole('link', { name: 'Hostinger' })).toHaveAttribute('href', 'https://panel.example.org/vps')
@@ -241,8 +249,9 @@ test('Laufwerke: belegt von gesamt, Prognose nur bei schrumpfendem Platz, unbeka
     { mountpoint: '/', sizeBytes: 100e9, availBytes: 10e9, inodesUsedPercent: 15, availBytesPerDay: -1e9, availSwingBytes: 7e9 },
     { mountpoint: '/boot', sizeBytes: 1e9, availBytes: 0.7e9, inodesUsedPercent: null, availBytesPerDay: 2e6, availSwingBytes: 0 },
     { mountpoint: '/var', sizeBytes: 50e9, availBytes: 20e9, inodesUsedPercent: null, availBytesPerDay: -1e8, availSwingBytes: 8e9 },
-    { mountpoint: '/data', sizeBytes: 50e9, availBytes: null, inodesUsedPercent: null, availBytesPerDay: null },
+    { mountpoint: '/data', sizeBytes: 50e9, availBytes: null, inodesUsedPercent: null, availBytesPerDay: null, readonly: true },
   ] } }))
+  await page.route('**/api/docker-disk', (r) => r.fulfill({ json: dockerDisk }))
   await nav(page, 'Laufwerke').click()
   await expect(page.getByRole('heading', { level: 1, name: 'Laufwerke' })).toBeVisible()
   const row = (m: string) => page.locator('.fs-list > div').filter({ has: page.locator('.fs-mount', { hasText: new RegExp(`^${m}$`) }) })
@@ -253,6 +262,27 @@ test('Laufwerke: belegt von gesamt, Prognose nur bei schrumpfendem Platz, unbeka
   await expect(row('/boot')).toContainText('300 MB von 1,0 GB')
   await expect(row('/boot')).toContainText('kein Zuwachs')
   await expect(row('/data')).toContainText('—')
+  await expect(row('/data').locator('.chip.bad')).toHaveText('Schreibgeschützt')
+  await expect(row('/').locator('.chip')).toHaveCount(0)
+  // Docker: what is in use, what would be freed, the largest single items
+  const dd = page.locator('section.dd')
+  await expect(dd.locator('.dd-verdict')).toHaveText('40,0 GB belegt · 6,0 GB freigebbar')
+  await expect(row('Images')).toContainText('41 von 45 in Benutzung')
+  await expect(row('Images')).toContainText('5,0 GB freigebbar')
+  await expect(row('Build-Cache')).toHaveCount(0)
+  await expect(dd.locator('.dd-top').first().locator('li').first()).toContainText('billing:2')
+  await expect(dd.locator('.dd-top').last().locator('li').last()).toContainText('unbenutzt')
   expect(await noHorizontalOverflow(page)).toBe(true)
   expect(errors).toEqual([])
+})
+
+test('Laufwerke: Docker nicht lesbar ist ein Hinweis, die Laufwerke bleiben', async ({ page }) => {
+  await open(page, { status: 200, json: full })
+  await page.route('**/api/filesystems', (r) => r.fulfill({ json: { checkedAt, filesystems: [
+    { mountpoint: '/', sizeBytes: 100e9, availBytes: 10e9, inodesUsedPercent: 15, availBytesPerDay: null },
+  ] } }))
+  await page.route('**/api/docker-disk', (r) => r.fulfill({ status: 503, json: { detail: 'Docker-Speicherbelegung nicht lesbar: 403', checkedAt } }))
+  await nav(page, 'Laufwerke').click()
+  await expect(page.locator('.fs-mount', { hasText: /^\/$/ })).toBeVisible()
+  await expect(page.locator('section.sys-host [role=alert]')).toContainText('Docker-Speicherbelegung nicht lesbar')
 })

@@ -6,8 +6,8 @@ import { OverviewView, Source } from './OverviewView'
 import { SystemView } from './SystemView'
 import { FilesystemView } from './FilesystemView'
 import { DriftView } from './DriftView'
-import { clock, loadChecks, loadContainers, loadDrift, loadFilesystems, loadHistory, loadOverview, loadSystem } from './load'
-import type { ChecksReport, ContainerReport, DriftReport, FilesystemReport, HistoryBucket, Load, OverviewReport, SystemRange, SystemReport } from './types'
+import { clock, loadChecks, loadContainers, loadDockerDisk, loadDrift, loadFilesystems, loadHistory, loadOverview, loadSystem } from './load'
+import type { ChecksReport, ContainerReport, DockerDiskReport, DriftReport, FilesystemReport, HistoryBucket, Load, OverviewReport, SystemRange, SystemReport } from './types'
 
 type Tab = 'schichtbuch' | 'dienste' | 'stacks' | 'system' | 'laufwerke'
 
@@ -29,6 +29,7 @@ export default function App() {
   const [system, setSystem] = useState<Load<SystemReport>>({ kind: 'loading' })
   const [drift, setDrift] = useState<Load<DriftReport>>({ kind: 'loading' })
   const [filesystems, setFilesystems] = useState<Load<FilesystemReport>>({ kind: 'loading' })
+  const [dockerDisk, setDockerDisk] = useState<Load<DockerDiskReport>>({ kind: 'loading' })
   const [systemRange, setSystemRange] = useState<SystemRange>('24h')
   const systemRequest = useRef(0)
   const invalidateSystem = useCallback(() => { systemRequest.current++ }, [])
@@ -77,8 +78,11 @@ export default function App() {
 
   const refreshFilesystems = useCallback(async () => {
     setBusy(true)
+    // Docker's measurement can take seconds; the volumes must not wait for it.
+    const docker = loadDockerDisk().then(setDockerDisk)
     const next = await loadFilesystems()
     setFilesystems(next)
+    await docker
     if (next.kind === 'ok') setLive(`Aktualisiert ${clock(next.report.checkedAt)}`)
     setBusy(false)
   }, [])
@@ -156,7 +160,7 @@ export default function App() {
                 <DriftView load={drift} />
                 <ContainersView load={containers} />
               </>
-            ) : tab === 'laufwerke' ? <FilesystemView load={filesystems} /> : (
+            ) : tab === 'laufwerke' ? <FilesystemView load={filesystems} docker={dockerDisk} /> : (
               <>
                 <SystemView load={system} range={systemRange} onRangeChange={(range) => {
                   if (range === systemRange) return

@@ -44,6 +44,18 @@
 .sys-host .fs-list dd { display: grid; grid-template-columns: minmax(0, 1fr) auto; justify-items: start; gap: 6px 16px; }
 .fs-list dd > .cap-free { justify-self: end; }
 .fs-list .cap-bar { grid-column: 1 / -1; width: 100%; }
+.fs-list dt .chip { justify-self: start; }
+.dd-verdict { margin: 0 0 14px; color: var(--text-2); }
+.dd-verdict b { font-family: var(--mono); font-weight: 500; color: var(--text); }
+.dd-tops { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px 32px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.dd-top h3 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.dd-top ol { list-style: none; margin: 0; padding: 0; }
+.dd-top li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.dd-top li:first-child { border-top: 0; }
+.dd-name { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.dd-size { font-family: var(--mono); font-size: 13px; text-align: right; }
+.dd-use { grid-column: 1 / -1; font-size: 12px; color: var(--text-3); }
+.dd-use.unused { color: var(--text-2); }
 .sys-panel { margin-left: auto; margin-right: 12px; }
 .sys-loading { display: grid; gap: 16px; padding: 20px; }
 @media (max-width: 1400px) { .sys-readings { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

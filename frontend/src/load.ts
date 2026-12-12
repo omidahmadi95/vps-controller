@@ -1,4 +1,4 @@
-import type { CheckHistory, DriftReport, FilesystemReport, ChecksReport, ContainerReport, ContainerView, HistoryBucket, HostSnapshot, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemRange, SystemReport } from './types'
+import type { CheckHistory, DockerDiskReport, DriftReport, FilesystemReport, ChecksReport, ContainerReport, ContainerView, HistoryBucket, HostSnapshot, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemRange, SystemReport } from './types'
 
 /** Any answer that is not the expected report counts as unreachable — never a silent empty list. */
 async function loadReport<T>(
@@ -61,6 +61,15 @@ export const loadFilesystems = (fetchFn: typeof fetch = fetch): Promise<Load<Fil
     && b.filesystems.every((f) => !!f && typeof f.mountpoint === 'string'
       && ['sizeBytes', 'availBytes', 'inodesUsedPercent', 'availBytesPerDay'].every((k) => finiteOrNull(f[k]))
       && (f.availSwingBytes === undefined || finiteOrNull(f.availSwingBytes))), fetchFn)
+
+const isItem = (i: unknown) => !!i && typeof (i as Record<string, unknown>).name === 'string'
+  && typeof (i as Record<string, unknown>).sizeBytes === 'number' && typeof (i as Record<string, unknown>).users === 'number'
+
+export const loadDockerDisk = (fetchFn: typeof fetch = fetch): Promise<Load<DockerDiskReport>> =>
+  loadReport<DockerDiskReport>('/api/docker-disk', (b) => typeof b.measuredAt === 'string' && Array.isArray(b.kinds)
+    && b.kinds.every((k) => !!k && typeof k.key === 'string'
+      && ['count', 'active', 'sizeBytes', 'reclaimableBytes'].every((f) => finiteOrNull(k[f])))
+    && Array.isArray(b.images) && b.images.every(isItem) && Array.isArray(b.volumes) && b.volumes.every(isItem), fetchFn)
 
 /**
  * A 7-day slope is a forecast only when it explains the movement: if free space swung far more than the line

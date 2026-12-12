@@ -34,7 +34,7 @@ public class SystemService {
      * from steps (cleanups, image loads) that a straight line only pretends to explain.
      */
     public record Filesystem(String mountpoint, Double sizeBytes, Double availBytes, Double inodesUsedPercent,
-                             Double availBytesPerDay, Double availSwingBytes) {
+                             Double availBytesPerDay, Double availSwingBytes, Boolean readonly, Boolean deviceError) {
     }
 
     public record FilesystemReport(Instant checkedAt, List<Filesystem> filesystems) {
@@ -82,7 +82,9 @@ public class SystemService {
             volume("avail", "node_filesystem_avail_bytes" + VOLUMES),
             volume("inodes", "100 * (1 - node_filesystem_files_free" + VOLUMES + " / node_filesystem_files" + VOLUMES + ")"),
             volume("trend", "86400 * deriv(node_filesystem_avail_bytes" + VOLUMES + "[7d])"),
-            volume("swing", "max_over_time(node_filesystem_avail_bytes" + VOLUMES + "[7d]) - min_over_time(node_filesystem_avail_bytes" + VOLUMES + "[7d])"));
+            volume("swing", "max_over_time(node_filesystem_avail_bytes" + VOLUMES + "[7d]) - min_over_time(node_filesystem_avail_bytes" + VOLUMES + "[7d])"),
+            volume("readonly", "node_filesystem_readonly" + VOLUMES),
+            volume("error", "node_filesystem_device_error" + VOLUMES));
 
     private static String volume(String name, String query) {
         return "label_replace((" + query + ")" + FRESH + ", \"host_field\", \"" + name + "|$1\", \"mountpoint\", \"(.+)\")";
@@ -138,9 +140,14 @@ public class SystemService {
         // A volume exists only with a known size; a lone trend or inode figure without it is not a volume.
         List<Filesystem> list = v.keySet().stream().filter(k -> k.startsWith("size|")).map(k -> k.substring(5)).sorted()
                 .map(m -> new Filesystem(m, v.get("size|" + m), v.get("avail|" + m), v.get("inodes|" + m), v.get("trend|" + m),
-                        v.get("swing|" + m)))
+                        v.get("swing|" + m), flag(v.get("readonly|" + m)), flag(v.get("error|" + m))))
                 .toList();
         return new FilesystemReport(now, list);
+    }
+
+    /** A missing gauge is unknown (null), not "fine". */
+    private static Boolean flag(Double v) {
+        return v == null ? null : v != 0;
     }
 
     /** A single-host view: no series or several (which host?) both mean "no data", never a guess. */

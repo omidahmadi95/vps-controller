@@ -9,9 +9,28 @@ import org.springframework.web.client.RestClientException;
 public class DockerClient {
 
     private final RestClient rest;
+    private final RestClient slow;
 
     public DockerClient(RestClient rest) {
+        this(rest, rest);
+    }
+
+    /** @param slow for {@code /system/df}, which walks every layer and takes seconds on a full host */
+    public DockerClient(RestClient rest, RestClient slow) {
         this.rest = rest;
+        this.slow = slow;
+    }
+
+    public DockerDiskUsage diskUsage() {
+        try {
+            DockerDiskUsage body = slow.get().uri("/system/df").retrieve().body(DockerDiskUsage.class);
+            if (body == null) {
+                throw new SourceUnreachableException("Docker-Quelle hat eine leere Antwort geliefert", null);
+            }
+            return body;
+        } catch (RestClientException e) {
+            throw new SourceUnreachableException("Docker-Speicherbelegung nicht lesbar: " + e.getMessage(), e);
+        }
     }
 
     public List<DockerContainer> listContainers() {

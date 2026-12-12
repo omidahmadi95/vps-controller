@@ -65,14 +65,14 @@ class SystemServiceTest {
     void groupsVolumesByMountpointAndDropsOnesWithoutSize() {
         given(client.querySnapshot(eq(SystemService.FILESYSTEMS), eq(NOW))).willReturn(java.util.Map.of(
                 "size|/", 100.0, "avail|/", 10.0, "inodes|/", 5.0, "trend|/", -2.0, "swing|/", 14.0,
-                "size|/boot", 1.0, "trend|/orphan", -1.0));
+                "readonly|/", 0.0, "error|/", 1.0, "size|/boot", 1.0, "trend|/orphan", -1.0));
 
         var report = service.filesystems();
 
         assertThat(report.checkedAt()).isEqualTo(NOW);
         assertThat(report.filesystems()).containsExactly(
-                new SystemService.Filesystem("/", 100.0, 10.0, 5.0, -2.0, 14.0),
-                new SystemService.Filesystem("/boot", 1.0, null, null, null, null));
+                new SystemService.Filesystem("/", 100.0, 10.0, 5.0, -2.0, 14.0, false, true),
+                new SystemService.Filesystem("/boot", 1.0, null, null, null, null, null, null));
         assertThat(SystemService.FILESYSTEMS).contains("up == 1").contains("[7d]");
     }
 

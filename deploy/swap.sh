@@ -42,6 +42,7 @@ echo "$CHECKS"
 echo "$CHECKS" | grep -qE 'Checks synchronisiert: [1-9][0-9]* aktiv' || rollback
 curl -fsS "$BASE/api/system?range=1h" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert len(d["series"])==6 and d["host"]["cpuCores"] and len(d["series"]["cpuPercent"])>1' || rollback
 curl -fsS "$BASE/api/filesystems" | python3 -c 'import json,sys;assert json.load(sys.stdin)["filesystems"]' || rollback
+curl -fsS -m 40 "$BASE/api/docker-disk" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d["kinds"];print("Docker-Belegung:",len(d["images"]),"Images,",len(d["volumes"]),"Volumes")' || rollback
 # With an inventory configured, the drift answer must hold rows; without one it is a 503 by design.
 if grep -qE '^\s*VPS_INVENTORY_FILE: /' compose.yml; then
   curl -fsS "$BASE/api/drift" | python3 -c 'import json,sys;d=json.load(sys.stdin);assert d["items"];print("Drift:",len(d["items"]),"Container, Regel",d["ruleSource"])' || rollback

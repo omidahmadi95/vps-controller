@@ -147,6 +147,31 @@ export interface Filesystem {
   inodesUsedPercent: number | null
   availBytesPerDay: number | null
   availSwingBytes?: number | null
+  /** null = the exporter did not say; only true is a finding */
+  readonly?: boolean | null
+  deviceError?: boolean | null
+}
+
+export interface DockerDiskKind {
+  key: 'images' | 'containers' | 'volumes' | 'buildCache'
+  count: number | null
+  active: number | null
+  sizeBytes: number | null
+  reclaimableBytes: number | null
+}
+
+/** An image's sizeBytes is its own layers only: what deleting it would free. */
+export interface DockerDiskItem {
+  name: string
+  sizeBytes: number
+  users: number
+}
+
+export interface DockerDiskReport {
+  measuredAt: string
+  kinds: DockerDiskKind[]
+  images: DockerDiskItem[]
+  volumes: DockerDiskItem[]
 }
 
 export interface FilesystemReport {

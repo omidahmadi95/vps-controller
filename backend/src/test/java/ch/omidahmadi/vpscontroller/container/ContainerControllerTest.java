@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +21,9 @@ class ContainerControllerTest {
 
     @MockitoBean
     ContainerService service;
+
+    @MockitoBean
+    DockerDiskService disk;
 
     @Test
     void listsContainersWithGermanLabels() throws Exception {
@@ -43,5 +47,25 @@ class ContainerControllerTest {
                 .andExpect(jsonPath("$.title").value("Nicht erreichbar"))
                 .andExpect(jsonPath("$.state").value("UNREACHABLE"))
                 .andExpect(jsonPath("$.containers").doesNotExist());
+    }
+
+    @Test
+    void dockerDiskSerialisesUnknownFiguresAsNull() throws Exception {
+        given(disk.report()).willReturn(new DockerDiskService.DockerDiskReport(
+                Instant.parse("2026-11-30T12:00:00Z"),
+                List.of(new DockerDiskService.Kind("images", 3L, 2L, 900L, 300L), new DockerDiskService.Kind("buildCache", null, null, null, null)),
+                List.of(new DockerDiskService.Item("billing:1", 500L, 0L)), List.of()));
+        mvc.perform(get("/api/docker-disk"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kinds[0].reclaimableBytes").value(300))
+                .andExpect(jsonPath("$.kinds[1].sizeBytes").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.images[0].users").value(0));
+    }
+
+    @Test
+    void dockerDiskUnreadableIs503() throws Exception {
+        given(disk.report()).willThrow(new SourceUnreachableException("Docker-Speicherbelegung nicht lesbar: 403", null));
+        mvc.perform(get("/api/docker-disk"))
+                .andExpect(status().isServiceUnavailable());
     }
 }

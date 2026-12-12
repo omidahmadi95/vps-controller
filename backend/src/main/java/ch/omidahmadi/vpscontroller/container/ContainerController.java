@@ -14,9 +14,16 @@ public class ContainerController {
     }
 
     private final ContainerService service;
+    private final DockerDiskService disk;
 
-    public ContainerController(ContainerService service) {
+    public ContainerController(ContainerService service, DockerDiskService disk) {
         this.service = service;
+        this.disk = disk;
+    }
+
+    @GetMapping("/docker-disk")
+    public DockerDiskService.DockerDiskReport dockerDisk() {
+        return disk.report();
     }
 
     @GetMapping("/containers")

@@ -63,4 +63,24 @@ class DockerClientTest {
                 .andRespond(withSuccess("<html>proxy error</html>", MediaType.APPLICATION_JSON));
         assertThatThrownBy(client::listContainers).isInstanceOf(SourceUnreachableException.class);
     }
+
+    @Test
+    void readsDiskUsageAndRefusalIsUnreachable() {
+        server.expect(requestTo("http://docker/system/df")).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("""
+                        {"LayersSize":1,"Images":[{"Id":"sha256:a","RepoTags":["x:1"],"Size":10,"SharedSize":4,"Containers":1,"Labels":{}}],
+                         "Volumes":[{"Name":"v","UsageData":{"Size":7,"RefCount":0}}],
+                         "ImageUsage":{"TotalCount":1,"ActiveCount":1,"TotalSize":10,"Reclaimable":0,"Items":[]}}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("http://docker/system/df"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withStatus(org.springframework.http.HttpStatus.FORBIDDEN));
+
+        DockerDiskUsage df = client.diskUsage();
+        assertThat(df.images().getFirst().sharedSize()).isEqualTo(4);
+        assertThat(df.volumes().getFirst().usageData().refCount()).isZero();
+        assertThat(df.imageUsage().totalSize()).isEqualTo(10);
+        assertThat(df.buildCacheUsage()).isNull();
+        org.assertj.core.api.Assertions.assertThatThrownBy(client::diskUsage).isInstanceOf(SourceUnreachableException.class);
+        server.verify();
+    }
 }
