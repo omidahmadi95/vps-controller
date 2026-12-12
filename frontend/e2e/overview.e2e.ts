@@ -27,6 +27,12 @@ const reports = {
       since: null, detail: null, checkId: null }],
     recentOutages: [],
   },
+  degradedContainer: {
+    checkedAt, sources, status: 'PROBLEM', counts: { problem: 1, uncertain: 0, ok: 4, stopped: 0, paused: 0 },
+    incidents: [{ kind: 'CONTAINER', severity: 'PROBLEM', name: 'worker.example.org', state: 'DEGRADED', label: 'Gestört',
+      since: null, detail: 'Hart beendet per SIGKILL (Exit 137): OOM oder Stop-Timeout', checkId: null }],
+    recentOutages: [],
+  },
 }
 
 async function open(page: Page, report: object) {
@@ -35,6 +41,7 @@ async function open(page: Page, report: object) {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   await page.route('**/api/overview', (r) => r.fulfill({ json: report }))
   await page.route('**/api/checks', (r) => r.fulfill({ json: { checkedAt, checks: [] } }))
+  await page.route('**/api/checks/*/history*', (r) => r.fulfill({ json: { checkId: 0, from: checkedAt, to: checkedAt, buckets: [] } }))
   await page.route('**/api/containers', (r) => r.fulfill({ json: { checkedAt, containers: [] } }))
   await page.goto('/')
   return errors
@@ -43,37 +50,50 @@ async function open(page: Page, report: object) {
 const noHorizontalOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
+// The sidebar exists on desktop, the tab bar on the phone; only one of them is visible per project.
+const nav = (page: Page, name: string) =>
+  page.locator('.nav button, .tabbar button', { hasText: name }).filter({ visible: true })
+
 test('Problem: Urteil, Vorfall mit Ursache, Sprung zum Dienst', async ({ page }) => {
   const errors = await open(page, reports.problem)
-  await expect(page.getByRole('heading', { name: 'Braucht dich: 1' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '1 Vorfall braucht dich' })).toBeVisible()
   await expect(page.getByText('HTTP 503 (erwartet 200-399)')).toBeVisible()
+  // the log keeps the past as well: the incident leads, history follows
+  await expect(page.getByText('Letzte sieben Tage')).toBeVisible()
   expect(await noHorizontalOverflow(page)).toBe(true)
-  await page.getByRole('button', { name: /Zum Dienst/ }).click()
-  await expect(page.getByRole('button', { name: 'Dienste' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Zum Dienst' }).click()
+  await expect(page.locator('[aria-current="page"]').filter({ visible: true })).toHaveText(/Dienste/)
   expect(errors).toEqual([])
 })
 
-test('Ruhig: kein Fehlerzähler im Kopf, leere Ausfallliste', async ({ page }) => {
+test('Ruhig: kein Fehlerzähler in der Navigation, kein Vorfall', async ({ page }) => {
   const errors = await open(page, reports.calm)
-  await expect(page.getByRole('heading', { name: 'Nichts gestört' })).toBeVisible()
-  await expect(page.getByText('Keine Unterbrechungen in den letzten sieben Tagen')).toBeVisible()
-  await expect(page.locator('header')).not.toContainText(/[1-9]\d* Gestört/)
+  await expect(page.getByRole('heading', { name: 'Ruhige Schicht' })).toBeVisible()
+  await expect(page.getByText('Keine Unterbrechung über der Alarmschwelle')).toBeVisible()
+  await expect(page.locator('.pip')).toHaveCount(0)
   expect(await noHorizontalOverflow(page)).toBe(true)
   expect(errors).toEqual([])
 })
 
 test('Docker weg: unklar statt ruhig', async ({ page }) => {
   const errors = await open(page, reports.dockerGone)
-  await expect(page.getByRole('heading', { name: 'Unklar: 1' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Nichts gestört' })).toHaveCount(0)
-  await expect(page.getByText('Nicht erreichbar').first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: '1 Quelle ist unklar' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ruhige Schicht' })).toHaveCount(0)
+  await expect(page.locator('.notok').getByText('Nicht erreichbar')).toBeVisible()
   expect(errors).toEqual([])
 })
 
-test('Tabs lassen sich per Tastatur auslösen', async ({ page }) => {
+test('Container-Vorfall verlinkt nach Portainer statt in die App', async ({ page }) => {
+  const errors = await open(page, reports.degradedContainer)
+  const link = page.getByRole('link', { name: /Logs in Portainer/ })
+  await expect(link).toHaveAttribute('href', /portainer\.example\.org/)
+  expect(errors).toEqual([])
+})
+
+test('Navigation ist per Tastatur bedienbar', async ({ page }) => {
   await open(page, reports.problem)
   // shortcut: focus set directly, because WebKit skips buttons on Tab unless the OS keyboard-navigation setting is on
-  await page.getByRole('button', { name: 'Dienste' }).focus()
+  await nav(page, 'Dienste').focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('button', { name: 'Dienste' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.page-h h1')).toHaveText('Dienste')
 })

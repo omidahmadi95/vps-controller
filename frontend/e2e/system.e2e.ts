@@ -16,6 +16,15 @@ const full = {
   },
 }
 
+const containers = {
+  checkedAt,
+  containers: [
+    { name: 'api-1', image: 'app:1', state: 'DEGRADED', label: 'Gestört', detail: 'Hart beendet per SIGKILL (Exit 137)' },
+    { name: 'api-db-1', image: 'postgres:17-alpine', state: 'RUNNING', label: 'Läuft', detail: 'Health-Check ok' },
+    { name: 'web-1', image: 'nginx', state: 'RUNNING', label: 'Läuft', detail: 'Kein Health-Check definiert' },
+  ],
+}
+
 async function open(page: Page, system: { status: number; json: object }) {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
@@ -23,19 +32,22 @@ async function open(page: Page, system: { status: number; json: object }) {
   await page.route('**/api/overview', (r) => r.fulfill({ json: { checkedAt, status: 'CALM', counts: { problem: 0, uncertain: 0, ok: 1, stopped: 0, paused: 0 }, incidents: [], sources: [], recentOutages: [] } }))
   await page.route('**/api/system', (r) => r.fulfill(system))
   await page.goto('/')
-  await page.getByRole('button', { name: 'System' }).click()
+  await nav(page, 'System').click()
   return errors
 }
 
 const noHorizontalOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
+const nav = (page: Page, name: string) =>
+  page.locator('.nav button, .tabbar button', { hasText: name }).filter({ visible: true })
+
 test('System: vier Werte, eine 24-h-Kurve mit offener Lücke, Wechsel per Tastatur', async ({ page }) => {
   const errors = await open(page, { status: 200, json: full })
   await expect(page.getByRole('button', { name: /Disk frei \(\/\).*12,3 GB/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /Last \(1 min\).*0,42/ })).toBeVisible()
   await expect(page.getByRole('img', { name: /^CPU belegt, letzte 24 Stunden/ })).toBeVisible()
-  await expect(page.locator('.chart polyline')).toHaveCount(2)
+  await expect(page.locator('.chart path')).toHaveCount(2)
   expect(await noHorizontalOverflow(page)).toBe(true)
   // shortcut: focus set directly, because WebKit skips buttons on Tab unless the OS keyboard-navigation setting is on
   await page.getByRole('button', { name: /RAM verfügbar/ }).focus()
@@ -58,5 +70,21 @@ test('System: Quelle weg ist ein Alarm, keine Zahlen', async ({ page }) => {
   const errors = await open(page, { status: 503, json: { title: 'Service Unavailable', status: 503, detail: 'Metrikquelle nicht erreichbar' } })
   await expect(page.getByRole('alert')).toContainText('Metrikquelle nicht erreichbar')
   await expect(page.getByText('GB')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('Stacks: ein Container-Name ergibt einen Stack, der schlechteste Zustand öffnet ihn', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  await page.route('**/api/overview', (r) => r.fulfill({ json: { checkedAt, status: 'CALM', counts: { problem: 0, uncertain: 0, ok: 1, stopped: 0, paused: 0 }, incidents: [], sources: [], recentOutages: [] } }))
+  await page.route('**/api/containers', (r) => r.fulfill({ json: containers }))
+  await page.goto('/')
+  await nav(page, 'Stacks').click()
+  await expect(page.getByText('3 Container · 3 Stacks')).toBeVisible()
+  const bad = page.locator('details.stack', { hasText: 'api' }).first()
+  await expect(bad).toHaveJSProperty('open', true)
+  await expect(page.getByText('Hart beendet per SIGKILL (Exit 137)')).toBeVisible()
+  expect(await noHorizontalOverflow(page)).toBe(true)
   expect(errors).toEqual([])
 })

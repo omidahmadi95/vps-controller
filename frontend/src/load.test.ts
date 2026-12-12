@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import { bucketClass, countBy, duration, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, verdictText } from './load'
+import { CONTAINER_ORDER, ageText, bucketClass, countBy, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
 import { Readout } from './state'
 import { ChecksView } from './ChecksView'
 import { ContainersView } from './ContainersView'
@@ -235,21 +235,45 @@ describe('overviewCounts', () => {
   })
 })
 
+describe('stackOf / groupStacks', () => {
+  const c = (name: string, label: string) => ({ name, image: 'img', state: 'RUNNING' as const, label, detail: '' })
+  it('reads the Compose project off the container name and leaves free names alone', () => {
+    expect(stackOf('edge-proxy-1')).toBe('edge-proxy')
+    expect(stackOf('db-12')).toBe('db')
+    expect(stackOf('freecontainer')).toBeNull()
+  })
+  it('groups by stack, most urgent group first, unknown names under one label', () => {
+    const groups = groupStacks([c('web-1', 'Läuft'), c('api-1', 'Gestört'), c('api-db-1', 'Läuft'), c('loose', 'Läuft')], CONTAINER_ORDER)
+    expect(groups.map((g) => g.stack)).toEqual(['api', 'api-db', 'Ohne Stack', 'web'])
+    expect(groups[0].items.map((i) => i.name)).toEqual(['api-1'])
+    expect(groups[2].items.map((i) => i.name)).toEqual(['loose'])
+  })
+})
+
+describe('ageText', () => {
+  it('reads a source age against the report time, never against the client clock', () => {
+    expect(ageText('2026-11-28T07:12:04Z', '2026-11-28T07:12:04Z')).toBe('jetzt')
+    expect(ageText('2026-11-28T07:11:56Z', '2026-11-28T07:12:04Z')).toBe('vor 8 s')
+    expect(ageText('2026-11-28T07:07:04Z', '2026-11-28T07:12:04Z')).toBe('vor 5 min')
+    expect(ageText(null, '2026-11-28T07:12:04Z')).toBeNull()
+  })
+})
+
 describe('OverviewView', () => {
   it('raises a problem incident with its label, detail, duration and link to Dienste', () => {
     const html = renderToStaticMarkup(createElement(OverviewView, { load: { kind: 'ok', report: overviewReport }, onShowDienste: () => {} }))
-    expect(html).toContain('Braucht dich: 1')
+    expect(html).toContain('1 Vorfall braucht dich')
     expect(html).toContain('api.example.org')
     expect(html).toContain('Ausgefallen')
-    expect(html).toContain('seit 3 min')
+    expect(html).toContain('3 min')
     expect(html).toContain('HTTP 503')
     expect(html).toContain('Zum Dienst')
   })
   it('stays quiet but still names the seven quiet days', () => {
     const html = renderToStaticMarkup(createElement(OverviewView, { load: { kind: 'ok', report: calmReport }, onShowDienste: () => {} }))
-    expect(html).toContain('Nichts gestört')
-    expect(html).toContain('Keine Unterbrechungen in den letzten sieben Tagen')
-    expect(html).not.toContain('Braucht dich')
+    expect(html).toContain('Ruhige Schicht')
+    expect(html).toContain('Keine Unterbrechung über der Alarmschwelle')
+    expect(html).not.toContain('Vorfall braucht dich')
   })
   it('shows the recent outages of the last seven days', () => {
     const html = renderToStaticMarkup(createElement(OverviewView, { load: { kind: 'ok', report: overviewReport }, onShowDienste: () => {} }))
@@ -261,13 +285,13 @@ describe('OverviewView', () => {
     const source: OverviewSource = { name: 'containers', state: 'UNREACHABLE', label: 'Nicht erreichbar', lastSeenAt: null }
     const report: OverviewReport = { ...overviewReport, sources: [source] }
     const html = renderToStaticMarkup(createElement(OverviewView, { load: { kind: 'ok', report }, onShowDienste: () => {} }))
-    expect(html).toContain('Container')
+    expect(html).toContain('Docker')
     expect(html).toContain('Nicht erreichbar')
   })
   it('a failed API is an alert, not an all-fine state', () => {
     const html = renderToStaticMarkup(createElement(OverviewView, { load: { kind: 'unreachable', detail: 'refused', checkedAt: '2026-11-28T07:12:04Z' }, onShowDienste: () => {} }))
     expect(html).toContain('role="alert"')
-    expect(html).not.toContain('Nichts gestört')
+    expect(html).not.toContain('Ruhige Schicht')
   })
 })
 
@@ -343,7 +367,7 @@ describe('SystemView', () => {
     expect(html).toContain('Disk frei (/)')
     expect(html).toContain('12,3 GB')
     expect(html).toContain('0,42')
-    expect(html.split('<polyline').length - 1).toBe(1)
+    expect(html.split('d="M').length - 1).toBe(1)
     expect(html).toContain('role="img"')
     expect(html).toContain('aria-label="CPU belegt, letzte 24 Stunden: tiefster Wert 0,0 %, höchster 31,5 %')
   })
@@ -359,7 +383,7 @@ describe('SystemView', () => {
   it('a gap over ten minutes stays open in the line', () => {
     const cpu = [...run(12, () => 5, 7200), ...run(12, () => 6)]
     const html = renderToStaticMarkup(createElement(SystemView, { load: { kind: 'ok', report: { ...systemReport, series: { ...systemReport.series, cpuPercent: cpu } } } }))
-    expect(html.split('<polyline').length - 1).toBe(2)
+    expect(html.split('d="M').length - 1).toBe(2)
   })
   it('loading is a skeleton and a failed API is an alert', () => {
     expect(renderToStaticMarkup(createElement(SystemView, { load: { kind: 'loading' } as Load<SystemReport> }))).toContain('skel')

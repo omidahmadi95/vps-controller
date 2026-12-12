@@ -79,6 +79,30 @@ Add CPU, memory, disk and system-load time series through the Prometheus HTTP AP
 - The application reaches Prometheus over a dedicated private network; Prometheus stays unpublished.
 - Tests: backend 132, frontend 55, Playwright e2e 28. Verified live on a phone-sized screen with real data.
 
+## Phase 2.5 — Schichtbuch interface (complete, 2026-12-12)
+
+Rebuild the interface around the question "what happened, and since when?" instead of a dashboard of equal cards.
+No new API endpoint: the same `/api/overview`, `/api/checks`, `/api/containers` and `/api/system` answers are read.
+
+### Result
+
+- The overview is a log with time as its spine: a verdict sentence, open incidents expanded at the head, past
+  outages of the last seven days hanging off a hairline rail. One cobalt accent marks "now" and selection only;
+  red and amber carry state alone.
+- New "Stacks" view: containers grouped by their Compose project, derived from the container name. A group is as
+  bad as its worst member and opens itself when it is not fine; intentionally stopped containers stay quiet.
+- Severity is shape-coded on the rail (alert triangle for a problem, ring for unclear, dot for recovered), so the
+  log reads without colour.
+- Interface font Atkinson Hyperlegible Next, with its mono companion strictly for times, counts and measurements
+  (0/O and 1/l/I never confusable at a glance). Self-hosted woff2, 51 kB, no new npm dependency.
+- Container incidents deep-link to Portainer only when `VITE_PORTAINER_URL` is set at image build time; unset
+  renders no link, because a dead link is worse than none.
+- Contrast measured in the browser for every text node against its real ground, in both colour schemes and all
+  four views: all above 4.5:1. No horizontal overflow and no console error at 1440 px or 390 px.
+- Tests: backend 132, frontend 60, Playwright e2e 36 (Chromium and WebKit, desktop and phone).
+- Known limit: an incident shows its cause and duration but not yet its own response-time chart; the history is
+  stored but not part of the overview answer. That is Phase 4 work.
+
 ## Phase 3 — Expected-versus-actual drift (planned)
 
 Read the server inventory without write access and compare expected services with observed Docker state in tested Java domain logic.

@@ -25,7 +25,7 @@ export function ChecksView({ load, history }: { load: Load<ChecksReport>; histor
   const { checks } = load.report
   if (checks.length === 0) return <p className="empty">Keine Dienste konfiguriert</p>
   return (
-    <div className="scroll">
+    <div className="card scroll">
       <table>
         <thead>
           <tr>
@@ -40,12 +40,12 @@ export function ChecksView({ load, history }: { load: Load<ChecksReport>; histor
         </thead>
         <tbody>
           {checks.map((c) => (
-            <tr key={c.id} className={c.state === 'DOWN' ? 'row-bad' : ''}>
-              <td><StateChip state={c.state} label={c.label} /></td>
+            <tr key={c.id} className={c.state === 'DOWN' ? 'row-bad' : c.state === 'PENDING' ? 'row-warn' : ''}>
+              <td style={{ width: 1 }}><StateChip state={c.state} label={c.label} /></td>
               <td>
                 <span className="name">
                   <span className="title" title={c.url}>{c.name}</span>
-                  <span className="host col-host">{hostOf(c.url)}</span>
+                  <span className="hostname col-host">{hostOf(c.url)}</span>
                   {c.lastError && <span className="err">{c.lastError}</span>}
                 </span>
               </td>

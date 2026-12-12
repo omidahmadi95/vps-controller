@@ -1,4 +1,4 @@
-import type { CheckHistory, ChecksReport, ContainerReport, HistoryBucket, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemReport } from './types'
+import type { CheckHistory, ChecksReport, ContainerReport, ContainerView, HistoryBucket, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemReport } from './types'
 
 /** Any answer that is not the expected report counts as unreachable — never a silent empty list. */
 async function loadReport<T>(
@@ -126,6 +126,9 @@ export function sinceDuration(iso: string, from: string): string {
 
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('de-CH')
 
+/** Rail time: hours and minutes only, so a 56 px column stays readable. */
+export const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })
+
 /** Urgency order for the header readout. */
 export const CHECK_ORDER = ['Ausgefallen', 'Wird geprüft', 'Erreichbar', 'Pausiert']
 export const CONTAINER_ORDER = ['Gestört', 'Nicht erreichbar', 'Unbekannt', 'Gestoppt', 'Läuft']
@@ -145,6 +148,35 @@ export function hostOf(url: string): string {
   } catch {
     return url
   }
+}
+
+/** Container name → the Compose project that owns it (`edge-proxy-1` → `edge-proxy`); null when unclear. */
+export function stackOf(name: string): string | null {
+  const m = /^(.+)-(\d+)$/.exec(name)
+  return m ? m[1] : null
+}
+
+/** Containers grouped by stack, most urgent group first; a group is as bad as its worst member. */
+export function groupStacks(containers: ContainerView[], order: string[]): { stack: string; items: ContainerView[] }[] {
+  const groups = new Map<string, ContainerView[]>()
+  for (const c of containers) {
+    const key = stackOf(c.name) ?? 'Ohne Stack'
+    groups.set(key, [...(groups.get(key) ?? []), c])
+  }
+  const rank = (items: ContainerView[]) => Math.min(...items.map((c) => {
+    const i = order.indexOf(c.label)
+    return i < 0 ? order.length : i
+  }))
+  return [...groups]
+    .map(([stack, items]) => ({ stack, items }))
+    .sort((a, b) => rank(a.items) - rank(b.items) || a.stack.localeCompare(b.stack))
+}
+
+/** "vor 8 s" for a source that answered this long ago; null when it never did. */
+export function ageText(lastSeenAt: string | null, checkedAt: string): string | null {
+  if (!lastSeenAt) return null
+  const s = (new Date(checkedAt).getTime() - new Date(lastSeenAt).getTime()) / 1000
+  return s < 2 ? 'jetzt' : `vor ${duration(Math.max(0, s))}`
 }
 
 export const pct = (v: number | null) => (v == null ? '—' : `${v.toFixed(1).replace('.', ',')} %`)

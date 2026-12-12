@@ -59,7 +59,7 @@ export function Alert({ detail, checkedAt }: { detail: string; checkedAt: string
 /** Loading state: skeleton rows, never a "Lade …" text. */
 export function Skeleton({ cols }: { cols: string[] }) {
   return (
-    <div className="scroll">
+    <div className="card scroll">
       <table aria-hidden="true">
         <thead>
           <tr>{cols.map((c) => <th key={c}>{c}</th>)}</tr>

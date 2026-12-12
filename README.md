@@ -115,6 +115,20 @@ empty windows have `total: 0` and `avgLatencyMs: null`. Unknown id → `404` Pro
 The app starts and serves `/api/containers` even when the checks file is missing (a warning is logged, zero
 checks are active).
 
+### Frontend build arguments
+
+The UI is compiled into the image, so these are **build-time** values (`--build-arg`), not runtime environment:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `VITE_PORTAINER_URL` | *(empty)* | base URL of a Portainer instance, e.g. `https://portainer.example.org`. Container incidents then offer a deep link to that container's logs. Unset means no link is rendered at all — a dead link is worse than none. |
+
+```bash
+docker build --platform linux/amd64 -f backend/Dockerfile \
+  --build-arg VITE_PORTAINER_URL=https://portainer.example.org \
+  -t vps-controller:<commit> .
+```
+
 ## Deploy artefacts (in the repo, not deployed by it)
 
 - `backend/Dockerfile` – multi-stage, builds the React UI and Spring API together for `linux/amd64`, runs as a
