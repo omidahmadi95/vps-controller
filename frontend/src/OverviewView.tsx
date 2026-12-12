@@ -154,15 +154,13 @@ export function OverviewView({ load, onShowDienste }: { load: Load<OverviewRepor
           <IncidentCard key={`${inc.kind}-${inc.name}`} inc={inc} checkedAt={checkedAt} onShowDienste={onShowDienste} />
         ))}
 
-        {/* the calm entry carries what the verdict line does not: when anything last happened */}
-        {incidents.length === 0 && status === 'CALM' && (
+        {/* only when it adds something: without a last outage the seven-day entry below already says it */}
+        {incidents.length === 0 && status === 'CALM' && last && (
           <div className="entry quiet">
-            <time>{last ? hhmm(last.start) : '—'}</time>
+            <time>{hhmm(last.start)}</time>
             <span className="node quiet" aria-hidden="true"><i /></span>
             <div className="ev-t">
-              {last
-                ? <>Letzte Störung <span className="mono">{last.name}</span>, seither keine Unterbrechung.</>
-                : <>Keine Unterbrechung über der Alarmschwelle in sieben Tagen.</>}
+              Letzte Störung <span className="mono">{last.name}</span>, seither keine Unterbrechung.
             </div>
           </div>
         )}

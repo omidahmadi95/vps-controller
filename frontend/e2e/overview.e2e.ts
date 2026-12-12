@@ -69,9 +69,17 @@ test('Problem: Urteil, Vorfall mit Ursache, Sprung zum Dienst', async ({ page })
 test('Ruhig: kein Fehlerzähler in der Navigation, kein Vorfall', async ({ page }) => {
   const errors = await open(page, reports.calm)
   await expect(page.getByRole('heading', { name: 'Ruhige Schicht' })).toBeVisible()
-  await expect(page.getByText('Keine Unterbrechung über der Alarmschwelle')).toBeVisible()
+  // the all-clear is said exactly once: a doubled sentence makes the log look generated
+  await expect(page.getByText(/Keine Unterbrechung über der Alarmschwelle/)).toHaveCount(1)
   await expect(page.locator('.pip')).toHaveCount(0)
   expect(await noHorizontalOverflow(page)).toBe(true)
+  expect(errors).toEqual([])
+})
+
+test('Ruhig mit Vorgeschichte: die letzte Störung steht da, ohne Dopplung', async ({ page }) => {
+  const errors = await open(page, { ...reports.calm, recentOutages: reports.problem.recentOutages })
+  await expect(page.getByText(/Letzte Störung/)).toHaveCount(1)
+  await expect(page.getByText(/Keine Unterbrechung über der Alarmschwelle/)).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
