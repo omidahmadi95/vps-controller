@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import uPlot from 'uplot'
 import type { MetricKey, MetricPoint } from './types'
 import { clock, metricText, segments } from './load'
+
+const DARK_QUERY = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null
 
 /**
  * One time series on a canvas. uPlot owns the drawing, the cursor and the drag-zoom; we own the colours,
@@ -11,6 +13,16 @@ export function TimeChart({ name, metric, points, top }:
 { name: string; metric: MetricKey; points: MetricPoint[]; top: number }) {
   const host = useRef<HTMLDivElement>(null)
   const plot = useRef<uPlot | null>(null)
+  // uPlot bakes the colours into canvas pixels, so a theme switch has to rebuild the chart.
+  // Guarded because this component is also rendered on the server, where matchMedia does not exist.
+  const [dark, setDark] = useState(() => DARK_QUERY?.matches ?? false)
+
+  useEffect(() => {
+    if (!DARK_QUERY) return
+    const onChange = (e: MediaQueryListEvent) => setDark(e.matches)
+    DARK_QUERY.addEventListener('change', onChange)
+    return () => DARK_QUERY.removeEventListener('change', onChange)
+  }, [])
 
   useEffect(() => {
     const el = host.current
@@ -66,6 +78,23 @@ export function TimeChart({ name, metric, points, top }:
           values: (_u, ticks) => ticks.map((v) => metricText(metric, v)),
         },
       ],
+      hooks: {
+        // DESIGN.md: cobalt marks "now" and nothing else on a chart. The SVG had this; the canvas must too.
+        draw: [(u) => {
+          const last = ys.length - 1
+          if (ys[last] == null) return
+          const cx = u.valToPos(xs[last], 'x', true)
+          const cy = u.valToPos(ys[last]!, 'y', true)
+          const ctx = u.ctx
+          ctx.save()
+          ctx.fillStyle = ink('--accent', '#82b0ff')
+          ctx.translate(cx, cy)
+          ctx.rotate(Math.PI / 4)
+          const r = 4 * devicePixelRatio
+          ctx.fillRect(-r, -r, r * 2, r * 2)
+          ctx.restore()
+        }],
+      },
     }, [xs, ys] as uPlot.AlignedData, el)
 
     plot.current = make(el.clientWidth || 880)
@@ -76,7 +105,7 @@ export function TimeChart({ name, metric, points, top }:
       plot.current?.destroy()
       plot.current = null
     }
-  }, [points, name, metric, top])
+  }, [points, name, metric, top, dark])
 
   if (points.length === 0) return <p className="empty">Keine Messwerte in den letzten 24 Stunden</p>
 

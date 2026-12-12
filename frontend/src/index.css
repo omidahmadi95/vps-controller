@@ -176,7 +176,7 @@ main { min-width: 0; padding: 24px 32px 64px; }
 .inc-body > div { overflow: hidden; }
 .inc-inner { padding: 0 16px 16px; display: grid; gap: 14px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); font-family: var(--mono); font-size: 12px; color: var(--text-2); }
+.tag { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); font-family: var(--mono); font-size: 12px; color: var(--text-2); }
 .cause { display: grid; grid-template-columns: 16px 1fr; gap: 10px; max-width: 70ch; font-size: 14px; }
 .cause svg { margin-top: 2px; color: var(--text-2); }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -320,7 +320,7 @@ tr.row-warn td { background: var(--warn-bg); }
   .figs > div:nth-child(odd) { border-left: 0; }
   .figs > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
   .hide-sm { display: none; }
-  td, th { padding: 9px 10px; }
+  td, th { padding: 8px 12px; }
   .stack > summary { grid-template-columns: 16px 1fr auto; }
   .tabbar {
     display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
@@ -364,7 +364,7 @@ tr.row-warn td { background: var(--warn-bg); }
 .plot .u-legend .u-marker { border-radius: 2px; }
 .plot .u-legend th { font-weight: 400; color: var(--text-3); }
 .plot .u-legend .u-value { color: var(--text); font-weight: 500; }
-.plot .u-legend .u-inline tr { display: flex; gap: 7px; align-items: baseline; }
+.plot .u-legend .u-inline tr { display: flex; gap: 8px; align-items: baseline; }
 .plot-hint { margin: 4px 0 0; font-size: 11.5px; color: var(--text-3); }
 @media (max-width: 640px) {
   /* no hover on a phone: the hint would promise something the finger cannot do */

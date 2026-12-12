@@ -58,6 +58,34 @@ test('System: vier Werte, eine 24-h-Kurve mit offener Lücke, Wechsel per Tastat
   expect(errors).toEqual([])
 })
 
+/** The most-drawn opaque colour on the canvas: the line, because it covers the most pixels. */
+const lineColour = (page: Page) => page.evaluate(() => {
+  const c = document.querySelector('.plot canvas') as HTMLCanvasElement
+  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data
+  const seen = new Map<string, number>()
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] > 200) {
+      const k = `${d[i]},${d[i + 1]},${d[i + 2]}`
+      seen.set(k, (seen.get(k) ?? 0) + 1)
+    }
+  }
+  return [...seen.entries()].sort((a, b) => b[1] - a[1])[0][0]
+})
+
+test('System: die Kurve folgt dem Farbschema, nicht dem Startzustand', async ({ page }) => {
+  // uPlot draws into canvas pixels, so a theme switch has to rebuild the chart; otherwise the dark
+  // grey line stays on the light background at about 1.9:1.
+  await page.emulateMedia({ colorScheme: 'dark' })
+  const errors = await open(page, { status: 200, json: full })
+  await expect(page.locator('.plot canvas').first()).toBeVisible()
+  const inDark = await lineColour(page)
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.waitForTimeout(400)
+  const inLight = await lineColour(page)
+  expect(inLight).not.toBe(inDark)
+  expect(errors).toEqual([])
+})
+
 test('System: Zeigen liest den Wert an dieser Stelle ab', async ({ page }) => {
   const errors = await open(page, { status: 200, json: full })
   const over = page.locator('.plot .u-over')
