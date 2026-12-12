@@ -254,18 +254,18 @@ tr.row-warn td { background: var(--warn-bg); }
 .sys { display: grid; gap: 16px; align-items: start; }
 .sys-main { padding: 16px; }
 .figs { display: grid; grid-template-columns: repeat(4, 1fr); margin: -16px -16px 16px; border-bottom: 1px solid var(--line); }
-.figs > div { padding: 16px; }
-.figs > div + div { border-left: 1px solid var(--line); }
+.figs > * { padding: 16px; border: 0; }
+.figs > * + * { border-left: 1px solid var(--line); }
 .figs b { display: block; font-family: var(--mono); font-size: 24px; font-weight: 500; line-height: 30px; }
 .figs span { font-size: 12px; color: var(--text-2); }
 .figs .warn b { color: var(--warn-text); }
 .figs .bad b { color: var(--bad-text); }
 .chart { display: block; width: 100%; height: auto; }
 .chart text { font-family: var(--mono); font-size: 10.5px; fill: var(--text-3); }
-.metric { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; flex: 1 1 120px; }
-.metric[aria-pressed='true'] { box-shadow: inset 0 -2px 0 var(--accent); }
+.metric { appearance: none; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.metric[aria-pressed='true'] { box-shadow: inset 0 -2px 0 var(--accent); background: var(--sunk); }
 .metric .k { display: block; font-size: 12px; color: var(--text-2); }
-.metric .v { font-family: var(--mono); font-size: 18px; font-weight: 500; }
+.metric .v { display: block; font-family: var(--mono); font-size: 24px; font-weight: 500; line-height: 32px; }
 .metric .at { display: block; font-family: var(--mono); font-size: 11.5px; color: var(--text-3); }
 
 /* loading / empty / error */
@@ -317,8 +317,8 @@ tr.row-warn td { background: var(--warn-bg); }
   .lage-strip b.warn { color: var(--warn-text); }
   .lage-strip span { font-size: 11px; color: var(--text-2); }
   .figs { grid-template-columns: repeat(2, 1fr); }
-  .figs > div:nth-child(odd) { border-left: 0; }
-  .figs > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .figs > *:nth-child(odd) { border-left: 0; }
+  .figs > *:nth-child(n + 3) { border-top: 1px solid var(--line); }
   .hide-sm { display: none; }
   td, th { padding: 8px 12px; }
   .stack > summary { grid-template-columns: 16px 1fr auto; }

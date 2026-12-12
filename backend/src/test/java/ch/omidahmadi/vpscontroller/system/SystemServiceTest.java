@@ -32,10 +32,11 @@ class SystemServiceTest {
 
         SystemService.SystemReport report = service.system();
 
-        Instant end = Instant.parse("2026-11-30T12:05:00Z");
+        // 12:07:31 snapped down to the one-minute grid
+        Instant end = Instant.parse("2026-11-30T12:07:00Z");
         ArgumentCaptor<String> queries = ArgumentCaptor.forClass(String.class);
         verify(client, org.mockito.Mockito.times(4))
-                .queryRange(queries.capture(), eq(end.minus(Duration.ofHours(24))), eq(end), eq(Duration.ofMinutes(5)));
+                .queryRange(queries.capture(), eq(end.minus(Duration.ofHours(24))), eq(end), eq(Duration.ofMinutes(1)));
         assertThat(queries.getAllValues()).allSatisfy(q -> assertThat(q).contains("up == 1"));
         assertThat(report.checkedAt()).isEqualTo(NOW);
         assertThat(report.series().load1()).isEqualTo(POINTS);

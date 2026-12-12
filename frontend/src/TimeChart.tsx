@@ -52,13 +52,23 @@ export function TimeChart({ name, metric, points, top }:
       legend: { live: true },
       scales: { y: { range: [0, top] } },
       series: [
-        { label: 'Zeit', value: (_u, t) => (t == null ? '—' : clock(new Date(t * 1000).toISOString())) },
+        {
+          label: 'Zeit',
+          // idx is null whenever the pointer is away, which is most of the time: fall back to the last sample
+          value: (_u, t, _si, idx) => {
+            const at = t ?? (idx == null ? xs.at(-1) : null)
+            return at == null ? '—' : clock(new Date(at * 1000).toISOString())
+          },
+        },
         {
           label: name,
           stroke: ink('--text-2', '#a3a9b8'),
           width: 1.75,
           points: { show: false },
-          value: (_u, v) => (v == null ? 'keine Daten' : metricText(metric, v)),
+          value: (_u, v, _si, idx) => {
+            const val = v ?? (idx == null ? ys.at(-1) : null)
+            return val == null ? 'keine Daten' : metricText(metric, val)
+          },
         },
       ],
       axes: [

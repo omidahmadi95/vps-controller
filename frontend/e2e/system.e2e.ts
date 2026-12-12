@@ -86,6 +86,28 @@ test('System: die Kurve folgt dem Farbschema, nicht dem Startzustand', async ({ 
   expect(errors).toEqual([])
 })
 
+test('System: ohne Zeigen steht der letzte Messwert da, nicht «keine Daten»', async ({ page }) => {
+  const errors = await open(page, { status: 200, json: full })
+  await expect(page.locator('.plot canvas').first()).toBeVisible()
+  // the pointer is away almost always; the legend must still read as a measurement
+  await expect(page.locator('.plot .u-legend')).not.toContainText('keine Daten')
+  await expect(page.locator('.plot .u-legend .u-value').last()).toHaveText(/%$/)
+  expect(errors).toEqual([])
+})
+
+test('System: die vier Werte haben Innenabstand und Trennlinien', async ({ page }) => {
+  const errors = await open(page, { status: 200, json: full })
+  // the readings turned from div into button with the log rework; CSS kept addressing div,
+  // so they sat flush against the card edge with no padding and no rules between them
+  // wait for the loaded state: the skeleton also renders .figs and is replaced right after
+  await expect(page.locator('.metric').first()).toBeVisible()
+  const pad = await page.locator('.metric').first().evaluate((el) => getComputedStyle(el).paddingLeft)
+  expect(pad).toBe('16px')
+  const border = await page.locator('.metric').nth(1).evaluate((el) => getComputedStyle(el).borderLeftWidth)
+  expect(border).toBe('1px')
+  expect(errors).toEqual([])
+})
+
 test('System: Zeigen liest den Wert an dieser Stelle ab', async ({ page }) => {
   const errors = await open(page, { status: 200, json: full })
   const over = page.locator('.plot .u-over')

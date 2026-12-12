@@ -21,7 +21,11 @@ public class SystemService {
     }
 
     static final Duration WINDOW = Duration.ofHours(24);
-    static final Duration STEP = Duration.ofMinutes(5);
+    /**
+     * Prometheus scrapes every 15 s. A five-minute step made the headline figure up to five minutes old and
+     * averaged real spikes away; one minute keeps 1440 points per series, which uPlot draws without effort.
+     */
+    static final Duration STEP = Duration.ofMinutes(1);
     private static final String FRESH = " and on (instance, job) up == 1";
 
     static final String DISK = "node_filesystem_avail_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay|rootfs\"}" + FRESH;
