@@ -110,6 +110,10 @@ button { font: inherit; color: inherit; }
 .nav .count { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
 .nav .count.bad { color: var(--bad-text); }
 .nav .count.warn { color: var(--warn-text); }
+/* The four sources are listed in the log's own panel as well, which is the copy a phone gets. Showing the
+   sidebar footer on that one view printed the same four lines twice inside a single viewport. The footer
+   stays for the views that have no source panel. */
+.app.tab-schichtbuch .side-foot { display: none; }
 .side-foot { margin-top: auto; padding: 12px 8px 0; border-top: 1px solid var(--line); display: grid; gap: 6px; font-size: 12px; color: var(--text-3); }
 .src { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .src > span:first-child { display: inline-flex; gap: 6px; align-items: center; }

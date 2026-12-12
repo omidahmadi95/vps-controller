@@ -88,7 +88,8 @@ export default function App() {
   const sources = overview.kind === 'ok' ? overview.report.sources : []
 
   return (
-    <div className="app">
+    // the view is on the root so CSS can drop what a view already shows
+    <div className={`app tab-${tab}`}>
       <aside className="side" aria-label="Navigation">
         <p className="wordmark"><span className="glyph" aria-hidden="true" />VPS Controller</p>
         <nav className="nav" aria-label="Ansichten">

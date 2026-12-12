@@ -108,6 +108,15 @@ test('Veraltete Erwartung: sichtbar als Hinweis, nicht als Vorfall', async ({ pa
   expect(errors).toEqual([])
 })
 
+test('Quellen stehen einmal auf dem Schirm, nicht doppelt', async ({ page }) => {
+  const errors = await open(page, reports.calm)
+  // The sidebar footer and the log's own panel listed the same four sources, so a desktop viewport showed
+  // all four twice. Exactly one copy may be VISIBLE: the hidden one still sits in the DOM on a phone.
+  await expect(page.getByText('Totmann extern').filter({ visible: true })).toHaveCount(1)
+  await expect(page.getByText('Dienstprüfung').filter({ visible: true })).toHaveCount(1)
+  expect(errors).toEqual([])
+})
+
 test('Docker weg: unklar statt ruhig', async ({ page }) => {
   const errors = await open(page, reports.dockerGone)
   await expect(page.getByRole('heading', { name: '1 Quelle ist unklar' })).toBeVisible()
