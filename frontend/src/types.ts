@@ -59,7 +59,7 @@ export type Load<T> =
 
 export type OverviewStatus = 'PROBLEM' | 'UNCERTAIN' | 'CALM'
 export type IncidentKind = 'CHECK' | 'CONTAINER' | 'SOURCE' | 'ALERT'
-export type IncidentSeverity = 'PROBLEM' | 'UNCERTAIN'
+export type IncidentSeverity = 'PROBLEM' | 'UNCERTAIN' | 'INFORMATIONAL'
 export type SourceName = 'checks' | 'containers' | 'heartbeat' | 'alerts'
 export type SourceState = 'OK' | 'STALE' | 'UNREACHABLE' | 'NOT_CONFIGURED'
 
@@ -111,7 +111,13 @@ export interface OverviewReport {
   recentOutages: RecentOutage[]
 }
 
-export type MetricKey = 'diskFreeBytes' | 'memoryAvailableBytes' | 'cpuPercent' | 'load1'
+export type MetricKey =
+  | 'diskFreeBytes'
+  | 'memoryAvailableBytes'
+  | 'cpuPercent'
+  | 'load1'
+  | 'swapUsedPercent'
+  | 'cpuStealPercent'
 /** [unix seconds, value]; 24 h at a 5 min step, gaps left out. */
 export type MetricPoint = [number, number]
 

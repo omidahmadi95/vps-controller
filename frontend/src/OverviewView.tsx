@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { CircleCheck, CircleHelp, ExternalLink, Route, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { CircleCheck, CircleHelp, Clock, ExternalLink, Route, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { IncidentSeverity, Load, OverviewIncident, OverviewReport, OverviewSource, RecentOutage } from './types'
 import { ageText, byDay, hhmm, clock, duration, sinceDuration, sinceText } from './load'
 import { portainerContainerUrl } from './config'
@@ -30,8 +30,20 @@ function verdict(status: OverviewReport['status'], counts: OverviewReport['count
   return { title: 'Ruhige Schicht', sub: `Alle ${counts.ok} geprüften Dinge sind in Ordnung, ${counts.stopped} bewusst gestoppt.` }
 }
 
-const INCIDENT_TONE: Record<IncidentSeverity, 'bad' | 'warn'> = { PROBLEM: 'bad', UNCERTAIN: 'warn' }
-const INCIDENT_ICON: Record<IncidentSeverity, LucideIcon> = { PROBLEM: TriangleAlert, UNCERTAIN: CircleHelp }
+/**
+ * A stale expectation is not an outage, so it is muted rather than alarming and its node is a dot, matching the
+ * triangle = problem, ring = unclear, dot = note shape code in DESIGN.md.
+ */
+const INCIDENT_TONE: Record<IncidentSeverity, 'bad' | 'warn' | 'muted'> = {
+  PROBLEM: 'bad',
+  UNCERTAIN: 'warn',
+  INFORMATIONAL: 'muted',
+}
+const INCIDENT_ICON: Record<IncidentSeverity, LucideIcon> = {
+  PROBLEM: TriangleAlert,
+  UNCERTAIN: CircleHelp,
+  INFORMATIONAL: Clock,
+}
 
 
 function IncidentCard({ inc, checkedAt, onShowDienste }: { inc: OverviewIncident; checkedAt: string; onShowDienste: () => void }) {
@@ -44,7 +56,7 @@ function IncidentCard({ inc, checkedAt, onShowDienste }: { inc: OverviewIncident
       <time dateTime={inc.since ?? undefined}>{inc.since ? hhmm(inc.since) : '—'}</time>
       {/* shape carries the severity too: triangle = problem, ring = unclear */}
       <span className={`node ${tone}`} aria-hidden="true">
-        {inc.severity === 'PROBLEM' ? <TriangleAlert size={17} strokeWidth={2} /> : <CircleHelp size={17} strokeWidth={2} />}
+        {inc.severity === 'INFORMATIONAL' ? <i /> : <Icon size={17} strokeWidth={2} />}
       </span>
       <article className={`inc ${tone}`}>
         <h2 className="inc-h">
@@ -129,6 +141,8 @@ export function OverviewView({ load, onShowDienste }: { load: Load<OverviewRepor
   if (load.kind === 'unreachable') return <Alert detail={load.detail} checkedAt={load.checkedAt} />
 
   const { checkedAt, status, counts, incidents, sources, recentOutages } = load.report
+  const needsYou = incidents.filter((i) => i.severity !== 'INFORMATIONAL')
+  const notes = incidents.filter((i) => i.severity === 'INFORMATIONAL')
   const v = verdict(status, counts)
   const age = ageText(sources.find((s) => s.name === 'checks')?.lastSeenAt ?? checkedAt, checkedAt)
 
@@ -187,11 +201,11 @@ export function OverviewView({ load, onShowDienste }: { load: Load<OverviewRepor
           </div>
         </section>
 
-        {incidents.length > 0 ? (
+        {needsYou.length > 0 ? (
           <section>
             <h2><span>Nicht in Ordnung</span></h2>
             <ul className="notok">
-              {incidents.map((i) => (
+              {needsYou.map((i) => (
                 <li key={`${i.kind}-${i.name}`}>
                   {i.severity === 'PROBLEM'
                     ? <TriangleAlert size={16} strokeWidth={1.6} className="bad" aria-hidden="true" />
@@ -206,6 +220,21 @@ export function OverviewView({ load, onShowDienste }: { load: Load<OverviewRepor
           <section>
             <p className="calmline"><CircleCheck size={16} strokeWidth={1.6} aria-hidden="true" />Alles wie vorgesehen</p>
             <p className="hint" style={{ margin: '8px 0 0' }}>{counts.stopped} Container bewusst gestoppt, {counts.paused} Prüfung pausiert.</p>
+          </section>
+        )}
+
+        {notes.length > 0 && (
+          <section>
+            <h2><span>Hinweise</span></h2>
+            <ul className="notok">
+              {notes.map((i) => (
+                <li key={`${i.kind}-${i.name}`}>
+                  <Clock size={16} strokeWidth={1.6} aria-hidden="true" />
+                  <span>{i.name}<small>{i.label}</small></span>
+                  <span className="mono" style={{ color: 'var(--text-3)' }}>{i.since ? sinceDuration(i.since, checkedAt) : '—'}</span>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 

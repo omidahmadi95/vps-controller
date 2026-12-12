@@ -15,6 +15,7 @@ import ch.omidahmadi.vpscontroller.system.MetricsUnavailableException;
 import ch.omidahmadi.vpscontroller.system.PrometheusAlert;
 import ch.omidahmadi.vpscontroller.system.PrometheusClient;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -259,6 +260,69 @@ class OverviewServiceTest {
             assertThat(src.name()).isEqualTo("alerts");
             assertThat(src.state()).isEqualTo(SourceState.OK);
         });
+    }
+
+    @Test
+    void anAlertAboutAContainerDockerNoLongerHasIsAStaleExpectation() {
+        // agent-reporting was decommissioned on 11.12.; the rule still lists it, so the alert fires forever. A crash
+        // leaves an exited container behind, so absence is the signal — the verdict must stay calm while the log
+        // still says what happened, or the operator learns to ignore a permanently red critical alert.
+        given(prometheus.alerts()).willReturn(List.of(new PrometheusAlert("AgentContainerDown",
+                "Agent-Container agent-reporting laeuft nicht (gestoppt/entfernt).", NOW.minus(Duration.ofHours(13)),
+                true, "agent-reporting")));
+        given(containers.containers()).willReturn(List.of(container("agent-indexer", ContainerState.RUNNING, null)));
+
+        Overview o = service.overview();
+
+        assertThat(o.status()).isEqualTo(OverviewStatus.CALM);
+        assertThat(o.counts().problem()).isZero();
+        assertThat(o.counts().uncertain()).isZero();
+        assertThat(o.incidents()).singleElement().satisfies(i -> {
+            assertThat(i.severity()).isEqualTo(Overview.Incident.Severity.INFORMATIONAL);
+            assertThat(i.state()).isEqualTo("STALE_EXPECTATION");
+            assertThat(i.label()).isEqualTo("Erwartung veraltet");
+            assertThat(i.detail()).contains("existiert in Docker nicht mehr");
+        });
+    }
+
+    @Test
+    void aStoppedContainerKeepsItsAlertAProblem() {
+        // The safety property of the rule above: a container that exists but is stopped may well be a real
+        // outage, so an operator who stopped the wrong thing must still be told.
+        given(prometheus.alerts()).willReturn(List.of(new PrometheusAlert("AgentContainerDown",
+                "Agent-Container agent-collector laeuft nicht (gestoppt/entfernt).", NOW.minus(Duration.ofHours(13)),
+                true, "agent-collector")));
+        given(containers.containers()).willReturn(List.of(container("agent-collector", ContainerState.STOPPED, null)));
+
+        Overview o = service.overview();
+
+        assertThat(o.status()).isEqualTo(OverviewStatus.PROBLEM);
+        assertThat(o.incidents()).singleElement()
+                .extracting(Overview.Incident::severity).isEqualTo(Overview.Incident.Severity.PROBLEM);
+    }
+
+    @Test
+    void anUnreachableDockerSourceNeverMutesAnAlert() {
+        // Without a container list "not in Docker" proves nothing, so the alert has to stay a real one.
+        given(prometheus.alerts()).willReturn(List.of(new PrometheusAlert("AgentContainerDown", "weg.",
+                NOW.minus(Duration.ofHours(13)), true, "agent-reporting")));
+        given(containers.containers()).willThrow(new SourceUnreachableException("Socket weg", null));
+
+        Overview o = service.overview();
+
+        assertThat(o.status()).isEqualTo(OverviewStatus.PROBLEM);
+    }
+
+    @Test
+    void aStaleExpectationSortsAfterWhatNeedsAPerson() {
+        given(prometheus.alerts()).willReturn(List.of(
+                new PrometheusAlert("AgentContainerDown", "weg.", NOW.minus(Duration.ofHours(13)), true, "agent-reporting"),
+                new PrometheusAlert("HostDiskHigh", "Platte voll.", NOW.minus(Duration.ofHours(1)), false)));
+
+        Overview o = service.overview();
+
+        assertThat(o.incidents()).extracting(Overview.Incident::severity)
+                .containsExactly(Overview.Incident.Severity.UNCERTAIN, Overview.Incident.Severity.INFORMATIONAL);
     }
 
     @Test

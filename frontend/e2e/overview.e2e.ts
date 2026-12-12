@@ -27,6 +27,15 @@ const reports = {
       since: null, detail: null, checkId: null }],
     recentOutages: [],
   },
+  staleExpectation: {
+    // A decommissioned container whose alert rule still expects it: shown, but not counted as an outage.
+    checkedAt, sources, status: 'CALM', counts: { problem: 0, uncertain: 0, ok: 12, stopped: 3, paused: 0 },
+    incidents: [{ kind: 'ALERT', severity: 'INFORMATIONAL', name: 'AgentContainerDown', state: 'STALE_EXPECTATION',
+      label: 'Erwartung veraltet', since: '2026-11-27T20:39:31Z',
+      detail: 'Agent-Container agent-reporting laeuft nicht (gestoppt/entfernt). Feuert seit über 24 h, der Eintrag ist vermutlich nicht mehr gewollt.',
+      checkId: null }],
+    recentOutages: [],
+  },
   degradedContainer: {
     checkedAt, sources, status: 'PROBLEM', counts: { problem: 1, uncertain: 0, ok: 4, stopped: 0, paused: 0 },
     incidents: [{ kind: 'CONTAINER', severity: 'PROBLEM', name: 'worker.example.org', state: 'DEGRADED', label: 'Gestört',
@@ -82,6 +91,20 @@ test('Ruhig mit Vorgeschichte: Ausfälle stehen unter ihrem Tag, nichts doppelt'
   await expect(page.locator('.entry.day')).not.toHaveCount(0)
   await expect(page.getByText(/Keine Unterbrechung über der Alarmschwelle/)).toHaveCount(0)
   await expect(page.getByText('api.example.org', { exact: false })).toHaveCount(1)
+  expect(errors).toEqual([])
+})
+
+test('Veraltete Erwartung: sichtbar als Hinweis, nicht als Vorfall', async ({ page }) => {
+  const errors = await open(page, reports.staleExpectation)
+  // The 13-hour critical alert was making the operator look at a container that was decommissioned on purpose.
+  await expect(page.getByRole('heading', { name: 'Ruhige Schicht' })).toBeVisible()
+  await expect(page.locator('.verdict')).not.toHaveClass(/problem/)
+  // still in the log, so the stale rule stays visible
+  await expect(page.getByText('Erwartung veraltet').first()).toBeVisible()
+  const notes = page.locator('aside.lage section', { hasText: 'Hinweise' })
+  await expect(notes).toContainText('AgentContainerDown')
+  // and never in the list of things that are not in order
+  await expect(page.locator('aside.lage section', { hasText: 'Nicht in Ordnung' })).toHaveCount(0)
   expect(errors).toEqual([])
 })
 

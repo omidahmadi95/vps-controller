@@ -134,7 +134,7 @@ class PrometheusClientTest {
                           {"labels":{"alertname":"HostDiskHigh","severity":"warning"},
                            "annotations":{"summary":"Platte über 85 % belegt."},
                            "state":"firing","activeAt":"2026-12-11T21:40:00.123Z"},
-                          {"labels":{"alertname":"AgentContainerDown","severity":"critical"},
+                          {"labels":{"alertname":"AgentContainerDown","severity":"critical","name":"agent-reporting"},
                            "annotations":{"description":"Container weg."},
                            "state":"firing","activeAt":"2026-12-11T20:39:31Z"},
                           {"labels":{"alertname":"NochNicht","severity":"critical"},
@@ -149,8 +149,11 @@ class PrometheusClientTest {
         assertThat(alerts.get(0).name()).isEqualTo("AgentContainerDown");
         assertThat(alerts.get(0).critical()).isTrue();
         assertThat(alerts.get(0).summary()).isEqualTo("Container weg.");
+        assertThat(alerts.get(0).target()).isEqualTo("agent-reporting");
         assertThat(alerts.get(1).name()).isEqualTo("HostDiskHigh");
         assertThat(alerts.get(1).critical()).isFalse();
+        // no name label: the alert watches no single object, and guessing one would be wrong
+        assertThat(alerts.get(1).target()).isNull();
         assertThat(alerts.get(1).activeAt()).isEqualTo(Instant.parse("2026-12-11T21:40:00.123Z"));
     }
 

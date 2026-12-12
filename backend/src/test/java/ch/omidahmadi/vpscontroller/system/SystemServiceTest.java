@@ -27,7 +27,7 @@ class SystemServiceTest {
     private final SystemService service = new SystemService(client, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
-    void askesTwentyFourHoursInFiveMinuteStepsEndingAtTheLastFullStep() {
+    void askesTwentyFourHoursInOneMinuteStepsEndingAtTheLastFullStep() {
         given(client.queryRange(anyString(), any(), any(), any())).willReturn(List.of(POINTS));
 
         SystemService.SystemReport report = service.system();
@@ -35,7 +35,7 @@ class SystemServiceTest {
         // 12:07:31 snapped down to the one-minute grid
         Instant end = Instant.parse("2026-11-30T12:07:00Z");
         ArgumentCaptor<String> queries = ArgumentCaptor.forClass(String.class);
-        verify(client, org.mockito.Mockito.times(4))
+        verify(client, org.mockito.Mockito.times(6))
                 .queryRange(queries.capture(), eq(end.minus(Duration.ofHours(24))), eq(end), eq(Duration.ofMinutes(1)));
         assertThat(queries.getAllValues()).allSatisfy(q -> assertThat(q).contains("up == 1"));
         assertThat(report.checkedAt()).isEqualTo(NOW);
@@ -48,13 +48,19 @@ class SystemServiceTest {
         List<List<Number>> mem = List.of(List.of(1L, 20.0));
         List<List<Number>> cpu = List.of(List.of(1L, 30.0));
         List<List<Number>> load = List.of(List.of(1L, 40.0));
+        List<List<Number>> swap = List.of(List.of(1L, 50.0));
+        List<List<Number>> steal = List.of(List.of(1L, 60.0));
         given(client.queryRange(contains("node_filesystem_avail_bytes{mountpoint=\"/\""), any(), any(), any())).willReturn(List.of(disk));
         given(client.queryRange(contains("node_memory_MemAvailable_bytes"), any(), any(), any())).willReturn(List.of(mem));
         given(client.queryRange(contains("node_cpu_seconds_total{mode=\"idle\"}"), any(), any(), any())).willReturn(List.of(cpu));
         given(client.queryRange(contains("node_load1"), any(), any(), any())).willReturn(List.of(load));
+        given(client.queryRange(contains("node_memory_SwapFree_bytes"), any(), any(), any())).willReturn(List.of(swap));
+        given(client.queryRange(contains("mode=\"steal\""), any(), any(), any())).willReturn(List.of(steal));
 
         SystemService.Series s = service.system().series();
 
+        assertThat(s.swapUsedPercent()).isEqualTo(swap);
+        assertThat(s.cpuStealPercent()).isEqualTo(steal);
         assertThat(s.diskFreeBytes()).isEqualTo(disk);
         assertThat(s.memoryAvailableBytes()).isEqualTo(mem);
         assertThat(s.cpuPercent()).isEqualTo(cpu);

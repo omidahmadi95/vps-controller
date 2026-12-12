@@ -13,6 +13,8 @@ const full = {
     memoryAvailableBytes: run(288, () => 2_100_000_000),
     cpuPercent: [...run(100, (i) => i % 30, 50_000), ...run(150, (i) => 10 + (i % 5))],
     load1: run(288, () => 0.42),
+    swapUsedPercent: run(288, () => 68.5),
+    cpuStealPercent: run(288, () => 7.7),
   },
 }
 
@@ -42,7 +44,7 @@ const noHorizontalOverflow = (page: Page) =>
 const nav = (page: Page, name: string) =>
   page.locator('.nav button, .tabbar button', { hasText: name }).filter({ visible: true })
 
-test('System: vier Werte, eine 24-h-Kurve mit offener Lücke, Wechsel per Tastatur', async ({ page }) => {
+test('System: sechs Werte, eine 24-h-Kurve mit offener Lücke, Wechsel per Tastatur', async ({ page }) => {
   const errors = await open(page, { status: 200, json: full })
   await expect(page.getByRole('button', { name: /Disk frei \(\/\).*12,3 GB/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /Last \(1 min\).*0,42/ })).toBeVisible()
@@ -95,16 +97,49 @@ test('System: ohne Zeigen steht der letzte Messwert da, nicht «keine Daten»', 
   expect(errors).toEqual([])
 })
 
-test('System: die vier Werte haben Innenabstand und Trennlinien', async ({ page }) => {
+test('System: die sechs Werte haben Innenabstand und Trennlinien', async ({ page }) => {
   const errors = await open(page, { status: 200, json: full })
-  // the readings turned from div into button with the log rework; CSS kept addressing div,
-  // so they sat flush against the card edge with no padding and no rules between them
   // wait for the loaded state: the skeleton also renders .figs and is replaced right after
   await expect(page.locator('.metric').first()).toBeVisible()
-  const pad = await page.locator('.metric').first().evaluate((el) => getComputedStyle(el).paddingLeft)
-  expect(pad).toBe('16px')
-  const border = await page.locator('.metric').nth(1).evaluate((el) => getComputedStyle(el).borderLeftWidth)
-  expect(border).toBe('1px')
+  // 0px was the bug: the readings sat flush against the card edge. 16 wide, 12 compact on a phone.
+  const pad = parseFloat(await page.locator('.metric').first().evaluate((el) => getComputedStyle(el).paddingLeft))
+  expect(pad).toBeGreaterThanOrEqual(12)
+  // The separators are the 1px grid gaps, which stay correct for any number of columns and rows — the
+  // border-left rules they replaced only ever worked for one row of four.
+  const figs = await page.locator('.figs').evaluate((el) => {
+    const css = getComputedStyle(el)
+    return { gap: css.gap || css.columnGap, background: css.backgroundColor }
+  })
+  expect(figs.gap).toBe('1px')
+  expect(figs.background).not.toBe('rgba(0, 0, 0, 0)')
+  expect(errors).toEqual([])
+})
+
+test('System: Swap und Steal stehen als Prozent da, nicht als Gigabyte', async ({ page }) => {
+  const errors = await open(page, { status: 200, json: full })
+  // metricText scaled everything that is not CPU or load by 1e9, which would print these two as "0,0 GB".
+  const swap = page.locator('.metric', { hasText: 'Swap belegt' })
+  const steal = page.locator('.metric', { hasText: 'CPU gestohlen' })
+  await expect(swap).toContainText('68,5 %')
+  await expect(steal).toContainText('7,7 %')
+  expect(errors).toEqual([])
+})
+
+test('System: ein Tippen liest den Wert ab, wo es keinen Zeiger gibt', async ({ page, hasTouch }) => {
+  // A finger never hovers. Without a touchend handler uPlot's cursor never moves and the chart is a picture.
+  test.skip(!hasTouch, 'nur für Touch-Geräte')
+  const errors = await open(page, { status: 200, json: full })
+  const canvas = page.locator('.plot canvas').first()
+  await expect(canvas).toBeVisible()
+  const time = () => page.locator('.plot .u-legend .u-value').first().innerText()
+  const before = await time()
+  const box = (await canvas.boundingBox())!
+  // One frame can still be lost to uPlot's own touchend clean-up, so tap a few times. A handler that never
+  // fires — the original bug — fails anyway; the legend only ever changes if a tap is actually read.
+  await expect(async () => {
+    await page.touchscreen.tap(box.x + box.width * 0.3, box.y + box.height * 0.5)
+    expect(await time()).not.toBe(before)
+  }).toPass({ timeout: 8000 })
   expect(errors).toEqual([])
 })
 

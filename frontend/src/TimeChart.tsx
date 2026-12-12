@@ -107,12 +107,29 @@ export function TimeChart({ name, metric, points, top }:
       },
     }, [xs, ys] as uPlot.AlignedData, el)
 
-    plot.current = make(el.clientWidth || 880)
-    const ro = new ResizeObserver(([e]) => plot.current?.setSize({ width: e.contentRect.width, height: 260 }))
+    const chart = make(el.clientWidth || 880)
+    plot.current = chart
+    // A tap never moves uPlot's cursor, so on a touch screen the value could not be read at all. The overlay
+    // spans the plotting area, which makes its box the right origin for the cursor coordinates.
+    const readAt = (e: TouchEvent) => {
+      const t = e.changedTouches[0] ?? e.touches[0]
+      if (!t) return
+      const box = chart.over.getBoundingClientRect()
+      const at = { left: t.clientX - box.left, top: t.clientY - box.top }
+      // Set it while the finger is down for immediate feedback, and again after uPlot's own touchend
+      // handling — that one clears the cursor, so a single write on touchend loses the race.
+      if (e.type === 'touchstart') chart.setCursor(at)
+      else requestAnimationFrame(() => chart.setCursor(at))
+    }
+    chart.over.addEventListener('touchstart', readAt)
+    chart.over.addEventListener('touchend', readAt)
+    const ro = new ResizeObserver(([e]) => chart.setSize({ width: e.contentRect.width, height: 260 }))
     ro.observe(el)
     return () => {
       ro.disconnect()
-      plot.current?.destroy()
+      chart.over.removeEventListener('touchstart', readAt)
+      chart.over.removeEventListener('touchend', readAt)
+      chart.destroy()
       plot.current = null
     }
   }, [points, name, metric, top, dark])
@@ -128,7 +145,10 @@ export function TimeChart({ name, metric, points, top }:
     <figure className="plot" style={{ margin: 0 }}>
       <div ref={host} aria-hidden="true" />
       <figcaption className="sr-only">{summary}</figcaption>
-      <p className="plot-hint">Zeigen liest den Wert ab, Ziehen zoomt, Doppelklick setzt zurück.</p>
+      <p className="plot-hint">
+        <span className="only-pointer">Zeigen liest den Wert ab, Ziehen zoomt, Doppelklick setzt zurück.</span>
+        <span className="only-touch">Tippen liest den Wert an dieser Stelle ab.</span>
+      </p>
     </figure>
   )
 }

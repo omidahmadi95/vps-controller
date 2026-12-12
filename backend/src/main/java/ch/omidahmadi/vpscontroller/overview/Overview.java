@@ -22,8 +22,12 @@ public record Overview(Instant checkedAt, OverviewStatus status, Counts counts, 
             CHECK, CONTAINER, SOURCE, ALERT
         }
 
+        /**
+         * PROBLEM and UNCERTAIN need a person. INFORMATIONAL is shown but never counted and never downgrades
+         * the verdict: it carries what the operator should know without acting — a stale expectation, say.
+         */
         public enum Severity {
-            PROBLEM, UNCERTAIN
+            PROBLEM, UNCERTAIN, INFORMATIONAL
         }
     }
 

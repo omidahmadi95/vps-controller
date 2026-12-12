@@ -62,8 +62,12 @@ export function segments(points: MetricPoint[]): MetricPoint[][] {
 const num = (v: number, digits: number) => v.toFixed(digits).replace('.', ',')
 
 /** Metric value as read on the panel: bytes as GB, CPU as %, load as a plain number (not a percentage). */
+/** Percent metrics read as percent; only the byte series are scaled. Keeping this in one place is what stops
+ *  swap and steal from printing as gigabytes. */
+export const PERCENT: MetricKey[] = ['cpuPercent', 'swapUsedPercent', 'cpuStealPercent']
+
 export function metricText(key: MetricKey, v: number): string {
-  if (key === 'cpuPercent') return `${num(v, 1)} %`
+  if (PERCENT.includes(key)) return `${num(v, 1)} %`
   if (key === 'load1') return num(v, 2)
   return `${num(v / 1e9, 1)} GB`
 }

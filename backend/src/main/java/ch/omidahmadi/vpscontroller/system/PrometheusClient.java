@@ -72,8 +72,10 @@ public class PrometheusClient {
             if (summary == null || summary.isBlank()) {
                 summary = notes.get("description");
             }
+            String target = labels.get("name");
             alerts.add(new PrometheusAlert(name, summary == null || summary.isBlank() ? null : summary.strip(),
-                    parseInstant(a.activeAt()), "critical".equals(labels.get("severity"))));
+                    parseInstant(a.activeAt()), "critical".equals(labels.get("severity")),
+                    target == null || target.isBlank() ? null : target));
         }
         alerts.sort(Comparator.comparing(PrometheusAlert::activeAt, Comparator.nullsLast(Comparator.naturalOrder())));
         return alerts;

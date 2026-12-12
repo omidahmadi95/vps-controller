@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Load, MetricKey, SystemReport } from './types'
-import { clock, latest, metricText } from './load'
+import { PERCENT, clock, latest, metricText } from './load'
 import { Alert } from './state'
 import { TimeChart } from './TimeChart'
 
@@ -9,6 +9,8 @@ const METRIC: Record<MetricKey, string> = {
   memoryAvailableBytes: 'RAM verfügbar',
   cpuPercent: 'CPU belegt',
   load1: 'Last (1 min)',
+  swapUsedPercent: 'Swap belegt',
+  cpuStealPercent: 'CPU gestohlen',
 }
 const KEYS = Object.keys(METRIC) as MetricKey[]
 
@@ -29,7 +31,7 @@ export function SystemView({ load }: { load: Load<SystemReport> }) {
   const { checkedAt, series } = load.report
   const points = series[shown]
   // CPU is a percentage; the others are scaled to their own range with headroom.
-  const top = shown === 'cpuPercent' ? 100 : Math.max(...points.map((p) => p[1]), 0) * 1.1 || 1
+  const top = PERCENT.includes(shown) ? 100 : Math.max(...points.map((p) => p[1]), 0) * 1.1 || 1
   return (
     <div className="sys">
       <div className="card sys-main">

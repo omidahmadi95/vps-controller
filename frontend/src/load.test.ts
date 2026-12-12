@@ -337,6 +337,8 @@ const systemReport: SystemReport = {
     memoryAvailableBytes: run(288, (i) => 2_000_000_000 + i * 1_000_000),
     cpuPercent: run(288, (i) => (i % 10) * 3.5),
     load1: run(288, () => 0.42),
+    swapUsedPercent: run(288, () => 68.5),
+    cpuStealPercent: run(288, () => 7.7),
   },
 }
 

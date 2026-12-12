@@ -14,7 +14,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 
 /**
@@ -29,6 +31,11 @@ public class OverviewService {
     private static final int STALE_INTERVALS = 3;
     private static final Duration HEARTBEAT_STALE = Duration.ofMinutes(5);
     private static final Duration WINDOW = Duration.ofDays(7);
+    /**
+     * How long a container has to be absent before its alert counts as stale rather than as an outage. Only
+     * covers a redeploy window: the real signal is absence, see {@link #staleExpectation}.
+     */
+    private static final Duration REMOVAL_GRACE = Duration.ofMinutes(60);
 
     private final CheckRepository repository;
     private final ContainerService containers;
@@ -64,8 +71,12 @@ public class OverviewService {
         }
 
         Overview.Source containerSource;
+        // null until the source answered: without a container list "not in Docker" proves nothing.
+        Set<String> containerNames = null;
         try {
+            Set<String> names = new HashSet<>();
             for (ContainerView v : containers.containers()) {
+                names.add(v.name());
                 switch (v.state()) {
                     case DEGRADED -> incidents.add(containerIncident(v, Overview.Incident.Severity.PROBLEM));
                     case UNREACHABLE, UNKNOWN -> incidents.add(containerIncident(v, Overview.Incident.Severity.UNCERTAIN));
@@ -73,6 +84,8 @@ public class OverviewService {
                     case STOPPED -> stopped++;
                 }
             }
+            // only once the whole list arrived: a half-read list would claim containers are absent
+            containerNames = names;
             containerSource = new Overview.Source("containers", SourceState.OK, SourceState.OK.label(), now);
         } catch (SourceUnreachableException e) {
             containerSource = new Overview.Source("containers", SourceState.UNREACHABLE,
@@ -83,11 +96,15 @@ public class OverviewService {
 
         Overview.Source checksSource = checksSource(checks, now, incidents);
         Overview.Source heartbeatSource = heartbeatSource(now);
-        Overview.Source alertSource = alertSource(incidents);
+        Overview.Source alertSource = alertSource(incidents, now, containerNames);
 
         incidents.sort(Comparator
-                .comparingInt((Overview.Incident i) ->
-                        i.severity() == Overview.Incident.Severity.PROBLEM ? 0 : 1)
+                .comparingInt((Overview.Incident i) -> switch (i.severity()) {
+                    // what needs a person first, the note about a stale expectation after it
+                    case PROBLEM -> 0;
+                    case UNCERTAIN -> 1;
+                    case INFORMATIONAL -> 2;
+                })
                 .thenComparing(Overview.Incident::since, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(Overview.Incident::name));
 
@@ -127,16 +144,25 @@ public class OverviewService {
      * Prometheus alerts become incidents of their own: the rules watch things no HTTP check sees, such as disk
      * pressure or an OOM kill. An unreachable Prometheus degrades to one UNCERTAIN incident, never to silence.
      */
-    private Overview.Source alertSource(List<Overview.Incident> incidents) {
+    private Overview.Source alertSource(List<Overview.Incident> incidents, Instant now, Set<String> containerNames) {
         if (!prometheus.configured()) {
             return new Overview.Source("alerts", SourceState.NOT_CONFIGURED, SourceState.NOT_CONFIGURED.label(), null);
         }
         try {
             for (PrometheusAlert a : prometheus.alerts()) {
-                incidents.add(new Overview.Incident(Overview.Incident.Kind.ALERT,
-                        a.critical() ? Overview.Incident.Severity.PROBLEM : Overview.Incident.Severity.UNCERTAIN,
-                        a.name(), a.critical() ? "CRITICAL" : "WARNING",
-                        a.critical() ? "Kritischer Alarm" : "Alarm", a.activeAt(), a.summary(), null));
+                if (staleExpectation(a, now, containerNames)) {
+                    incidents.add(new Overview.Incident(Overview.Incident.Kind.ALERT,
+                            Overview.Incident.Severity.INFORMATIONAL, a.name(), "STALE_EXPECTATION",
+                            "Erwartung veraltet", a.activeAt(),
+                            a.summary() + " Der Container existiert in Docker nicht mehr, auch nicht gestoppt —"
+                                    + " vermutlich abgeschafft, während die Regel ihn noch erwartet.",
+                            null));
+                } else {
+                    incidents.add(new Overview.Incident(Overview.Incident.Kind.ALERT,
+                            a.critical() ? Overview.Incident.Severity.PROBLEM : Overview.Incident.Severity.UNCERTAIN,
+                            a.name(), a.critical() ? "CRITICAL" : "WARNING",
+                            a.critical() ? "Kritischer Alarm" : "Alarm", a.activeAt(), a.summary(), null));
+                }
             }
             return new Overview.Source("alerts", SourceState.OK, SourceState.OK.label(), clock.instant());
         } catch (MetricsUnavailableException e) {
@@ -145,6 +171,22 @@ public class OverviewService {
                     "Prometheus antwortet nicht; offene Alarme sind unbekannt.", null));
             return new Overview.Source("alerts", SourceState.UNREACHABLE, SourceState.UNREACHABLE.label(), null);
         }
+    }
+
+    /**
+     * An alert about an agent container that Docker does not have at all — neither running nor stopped. A crash
+     * leaves an exited container behind, so absence means somebody removed it on purpose: the rule's expectation
+     * is out of date, not the container down. This is what made a decommissioned container fire as critical for
+     * half a day. Needs the container list, so an unreachable Docker never mutes an alert.
+     * shortcut: exact name match; a lingering sidecar of the same agent keeps the alert a real one.
+     */
+    private boolean staleExpectation(PrometheusAlert a, Instant now, Set<String> containerNames) {
+        if (containerNames == null || a.target() == null || a.activeAt() == null) {
+            return false;
+        }
+        return a.name().startsWith("AgentContainerDown")
+                && a.activeAt().isBefore(now.minus(REMOVAL_GRACE))
+                && !containerNames.contains(a.target());
     }
 
     private Overview.Source heartbeatSource(Instant now) {
