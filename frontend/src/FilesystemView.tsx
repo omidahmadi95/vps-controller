@@ -4,7 +4,9 @@ import { Alert } from './state'
 import './system.css'
 
 // Boot partitions are a few hundred MB: in GB they would read "0,0 GB von 0,1 GB".
-const gb = (v: number) => (v < 1e9 ? `${Math.round(v / 1e6)} MB` : metricText('diskFreeBytes', v))
+const gb = (v: number) => (v > 0 && v < 0.5e6 ? '< 1 MB' : v < 1e9 ? `${Math.round(v / 1e6)} MB` : metricText('diskFreeBytes', v))
+// Docker names anonymous volumes by a 64-hex id; 12 characters identify it as `docker volume ls` does.
+const itemName = (name: string) => (/^[0-9a-f]{64}$/.test(name) ? `anonym ${name.slice(0, 12)}` : name)
 
 function forecast(avail: number | null, perDay: number | null, swing: number | null | undefined): string {
   if (perDay == null) return ''
@@ -26,7 +28,7 @@ function Top({ title, items, unit }: { title: string; items: DockerDiskItem[]; u
       <ol>
         {items.map((i) => (
           <li key={i.name}>
-            <span className="dd-name">{i.name}</span>
+            <span className="dd-name" title={i.name}>{itemName(i.name)}</span>
             <span className="dd-size">{gb(i.sizeBytes)}</span>
             <span className={i.users === 0 ? 'dd-use unused' : 'dd-use'}>{i.users === 0 ? 'unbenutzt' : `${n(i.users)} ${unit}`}</span>
           </li>

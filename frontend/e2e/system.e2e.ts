@@ -241,7 +241,7 @@ const dockerDisk = { measuredAt: checkedAt, kinds: [
   { key: 'volumes', count: 44, active: 23, sizeBytes: 4.9e9, reclaimableBytes: 1e9 },
   { key: 'buildCache', count: null, active: null, sizeBytes: null, reclaimableBytes: null },
 ], images: [{ name: 'billing:2', sizeBytes: 2.1e9, users: 1 }, { name: 'web:1', sizeBytes: 0.4e9, users: 0 }],
-volumes: [{ name: 'billing_db', sizeBytes: 3e9, users: 1 }, { name: 'old_cache', sizeBytes: 0.9e9, users: 0 }] }
+volumes: [{ name: 'billing_db', sizeBytes: 3e9, users: 1 }, { name: 'old_cache', sizeBytes: 0.9e9, users: 0 }, { name: 'ab'.repeat(32), sizeBytes: 1e5, users: 0 }] }
 test('Laufwerke: belegt von gesamt, Prognose nur bei schrumpfendem Platz, unbekannt bleibt leer', async ({ page }) => {
   const errors = await open(page, { status: 200, json: full })
   await expect(page.getByRole('link', { name: 'Hostinger' })).toHaveAttribute('href', 'https://panel.example.org/vps')
@@ -271,7 +271,8 @@ test('Laufwerke: belegt von gesamt, Prognose nur bei schrumpfendem Platz, unbeka
   await expect(row('Images')).toContainText('5,0 GB freigebbar')
   await expect(row('Build-Cache')).toHaveCount(0)
   await expect(dd.locator('.dd-top').first().locator('li').first()).toContainText('billing:2')
-  await expect(dd.locator('.dd-top').last().locator('li').last()).toContainText('unbenutzt')
+  await expect(dd.locator('.dd-top').last().locator('li').nth(1)).toContainText('unbenutzt')
+  await expect(dd.locator('.dd-top').last().locator('li').last()).toContainText(`anonym ${'ab'.repeat(6)}< 1 MB`)
   expect(await noHorizontalOverflow(page)).toBe(true)
   expect(errors).toEqual([])
 })
