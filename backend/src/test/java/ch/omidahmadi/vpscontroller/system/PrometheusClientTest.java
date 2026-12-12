@@ -124,4 +124,66 @@ class PrometheusClientTest {
         assertThatThrownBy(() -> new PrometheusClient(null).queryRange("q", START, END, STEP))
                 .isInstanceOf(MetricsUnavailableException.class);
     }
+
+    @Test
+    void readsFiringAlertsAndSkipsPendingOnes() {
+        // A pending alert has not held for its rule duration; showing it would raise an alarm the server has not.
+        server.expect(requestTo(startsWith("http://prom/api/v1/alerts"))).andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("""
+                        {"status":"success","data":{"alerts":[
+                          {"labels":{"alertname":"HostDiskHigh","severity":"warning"},
+                           "annotations":{"summary":"Platte über 85 % belegt."},
+                           "state":"firing","activeAt":"2026-12-11T21:40:00.123Z"},
+                          {"labels":{"alertname":"AgentContainerDown","severity":"critical"},
+                           "annotations":{"description":"Container weg."},
+                           "state":"firing","activeAt":"2026-12-11T20:39:31Z"},
+                          {"labels":{"alertname":"NochNicht","severity":"critical"},
+                           "annotations":{"summary":"zu früh"},
+                           "state":"pending","activeAt":"2026-12-12T07:00:00Z"}
+                        ]}}""", MediaType.APPLICATION_JSON));
+
+        List<PrometheusAlert> alerts = client.alerts();
+
+        assertThat(alerts).hasSize(2);
+        // oldest first, so the log reads in the order things broke
+        assertThat(alerts.get(0).name()).isEqualTo("AgentContainerDown");
+        assertThat(alerts.get(0).critical()).isTrue();
+        assertThat(alerts.get(0).summary()).isEqualTo("Container weg.");
+        assertThat(alerts.get(1).name()).isEqualTo("HostDiskHigh");
+        assertThat(alerts.get(1).critical()).isFalse();
+        assertThat(alerts.get(1).activeAt()).isEqualTo(Instant.parse("2026-12-11T21:40:00.123Z"));
+    }
+
+    @Test
+    void anAlertSurvivesMissingLabelsAnnotationsAndTimestamp() {
+        server.expect(requestTo(startsWith("http://prom/api/v1/alerts"))).andRespond(withSuccess("""
+                {"status":"success","data":{"alerts":[
+                  {"state":"firing"},
+                  {"labels":{"alertname":"Krumm"},"annotations":{},"state":"firing","activeAt":"keine-zeit"}
+                ]}}""", MediaType.APPLICATION_JSON));
+
+        List<PrometheusAlert> alerts = client.alerts();
+
+        assertThat(alerts).hasSize(2);
+        assertThat(alerts).allSatisfy(a -> {
+            assertThat(a.name()).isNotBlank();
+            assertThat(a.activeAt()).isNull();
+            assertThat(a.summary()).isNull();
+        });
+    }
+
+    @Test
+    void unreachablePrometheusFailsLoudlyOnAlerts() {
+        server.expect(requestTo(startsWith("http://prom/api/v1/alerts")))
+                .andRespond(withException(new IOException("connection refused")));
+
+        assertThatThrownBy(client::alerts).isInstanceOf(MetricsUnavailableException.class);
+    }
+
+    @Test
+    void notConfiguredClientIsNotMistakenForQuiet() {
+        assertThat(new PrometheusClient(null).configured()).isFalse();
+        assertThatThrownBy(() -> new PrometheusClient(null).alerts())
+                .isInstanceOf(MetricsUnavailableException.class);
+    }
 }

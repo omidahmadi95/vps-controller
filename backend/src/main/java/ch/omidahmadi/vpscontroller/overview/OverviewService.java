@@ -5,6 +5,9 @@ import ch.omidahmadi.vpscontroller.check.Heartbeat;
 import ch.omidahmadi.vpscontroller.container.ContainerService;
 import ch.omidahmadi.vpscontroller.container.ContainerView;
 import ch.omidahmadi.vpscontroller.container.SourceUnreachableException;
+import ch.omidahmadi.vpscontroller.system.MetricsUnavailableException;
+import ch.omidahmadi.vpscontroller.system.PrometheusAlert;
+import ch.omidahmadi.vpscontroller.system.PrometheusClient;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,12 +33,15 @@ public class OverviewService {
     private final CheckRepository repository;
     private final ContainerService containers;
     private final Heartbeat heartbeat;
+    private final PrometheusClient prometheus;
     private final Clock clock;
 
-    public OverviewService(CheckRepository repository, ContainerService containers, Heartbeat heartbeat, Clock clock) {
+    public OverviewService(CheckRepository repository, ContainerService containers, Heartbeat heartbeat,
+                           PrometheusClient prometheus, Clock clock) {
         this.repository = repository;
         this.containers = containers;
         this.heartbeat = heartbeat;
+        this.prometheus = prometheus;
         this.clock = clock;
     }
 
@@ -77,6 +83,7 @@ public class OverviewService {
 
         Overview.Source checksSource = checksSource(checks, now, incidents);
         Overview.Source heartbeatSource = heartbeatSource(now);
+        Overview.Source alertSource = alertSource(incidents);
 
         incidents.sort(Comparator
                 .comparingInt((Overview.Incident i) ->
@@ -93,7 +100,7 @@ public class OverviewService {
                 : uncertain > 0 ? OverviewStatus.UNCERTAIN : OverviewStatus.CALM;
 
         return new Overview(now, status, new Overview.Counts(problem, uncertain, ok, stopped, paused), incidents,
-                List.of(checksSource, containerSource, heartbeatSource),
+                List.of(checksSource, containerSource, heartbeatSource, alertSource),
                 RecentOutages.of(repository.resultsForOverview(now.minus(WINDOW)), now));
     }
 
@@ -114,6 +121,30 @@ public class OverviewService {
             return new Overview.Source("checks", SourceState.STALE, SourceState.STALE.label(), newest);
         }
         return new Overview.Source("checks", SourceState.OK, SourceState.OK.label(), newest);
+    }
+
+    /**
+     * Prometheus alerts become incidents of their own: the rules watch things no HTTP check sees, such as disk
+     * pressure or an OOM kill. An unreachable Prometheus degrades to one UNCERTAIN incident, never to silence.
+     */
+    private Overview.Source alertSource(List<Overview.Incident> incidents) {
+        if (!prometheus.configured()) {
+            return new Overview.Source("alerts", SourceState.NOT_CONFIGURED, SourceState.NOT_CONFIGURED.label(), null);
+        }
+        try {
+            for (PrometheusAlert a : prometheus.alerts()) {
+                incidents.add(new Overview.Incident(Overview.Incident.Kind.ALERT,
+                        a.critical() ? Overview.Incident.Severity.PROBLEM : Overview.Incident.Severity.UNCERTAIN,
+                        a.name(), a.critical() ? "CRITICAL" : "WARNING",
+                        a.critical() ? "Kritischer Alarm" : "Alarm", a.activeAt(), a.summary(), null));
+            }
+            return new Overview.Source("alerts", SourceState.OK, SourceState.OK.label(), clock.instant());
+        } catch (MetricsUnavailableException e) {
+            incidents.add(new Overview.Incident(Overview.Incident.Kind.SOURCE, Overview.Incident.Severity.UNCERTAIN,
+                    "Alarme", SourceState.UNREACHABLE.name(), SourceState.UNREACHABLE.label(), null,
+                    "Prometheus antwortet nicht; offene Alarme sind unbekannt.", null));
+            return new Overview.Source("alerts", SourceState.UNREACHABLE, SourceState.UNREACHABLE.label(), null);
+        }
     }
 
     private Overview.Source heartbeatSource(Instant now) {

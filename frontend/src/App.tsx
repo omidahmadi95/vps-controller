@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { BookOpen, Cpu, Globe, Layers, type LucideIcon } from 'lucide-react'
 import { ChecksView } from './ChecksView'
 import { ContainersView } from './ContainersView'
-import { OverviewView } from './OverviewView'
+import { OverviewView, SOURCE_NAME } from './OverviewView'
 import { SystemView } from './SystemView'
 import { ageText, clock, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem } from './load'
 import type { ChecksReport, ContainerReport, HistoryBucket, Load, OverviewReport, SystemReport } from './types'
@@ -109,7 +109,7 @@ export default function App() {
         <div className="side-foot" aria-label="Datenstand">
           {sources.map((s) => (
             <div className="src" key={s.name}>
-              <span><i className={`dot ${s.state === 'OK' ? '' : s.state === 'STALE' ? 'warn' : s.state === 'UNREACHABLE' ? 'bad' : 'muted'}`} />{s.name === 'checks' ? 'Dienstprüfung' : s.name === 'containers' ? 'Docker' : 'Totmann extern'}</span>
+              <span><i className={`dot ${s.state === 'OK' ? '' : s.state === 'STALE' ? 'warn' : s.state === 'UNREACHABLE' ? 'bad' : 'muted'}`} />{SOURCE_NAME[s.name] ?? s.name}</span>
               <time>{ageText(s.lastSeenAt, checkedAt ?? new Date().toISOString()) ?? s.label}</time>
             </div>
           ))}

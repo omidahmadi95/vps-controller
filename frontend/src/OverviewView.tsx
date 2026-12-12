@@ -5,10 +5,11 @@ import { ageText, byDay, hhmm, clock, duration, sinceDuration, sinceText } from 
 import { portainerContainerUrl } from './config'
 import { Alert } from './state'
 
-const SOURCE_NAME: Record<string, string> = {
+export const SOURCE_NAME: Record<string, string> = {
   checks: 'Dienstprüfung',
   containers: 'Docker',
   heartbeat: 'Totmann extern',
+  alerts: 'Prometheus-Alarme',
 }
 
 const SOURCE_TONE: Record<string, string> = { OK: '', STALE: 'warn', UNREACHABLE: 'bad', NOT_CONFIGURED: 'muted' }

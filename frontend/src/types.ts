@@ -58,10 +58,13 @@ export type Load<T> =
   | { kind: 'unreachable'; detail: string; checkedAt: string }
 
 export type OverviewStatus = 'PROBLEM' | 'UNCERTAIN' | 'CALM'
-export type IncidentKind = 'CHECK' | 'CONTAINER' | 'SOURCE'
+export type IncidentKind = 'CHECK' | 'CONTAINER' | 'SOURCE' | 'ALERT'
 export type IncidentSeverity = 'PROBLEM' | 'UNCERTAIN'
-export type SourceName = 'checks' | 'containers' | 'heartbeat'
+export type SourceName = 'checks' | 'containers' | 'heartbeat' | 'alerts'
 export type SourceState = 'OK' | 'STALE' | 'UNREACHABLE' | 'NOT_CONFIGURED'
+
+/** The two severities the Prometheus rules label; an ALERT incident carries one of these as its state. */
+export type AlertState = 'CRITICAL' | 'WARNING'
 
 export interface OverviewCounts {
   problem: number
@@ -75,8 +78,8 @@ export interface OverviewIncident {
   kind: IncidentKind
   severity: IncidentSeverity
   name: string
-  /** CheckState or ContainerState for CHECK/CONTAINER, the source state for SOURCE. */
-  state: CheckState | ContainerState | SourceState
+  /** CheckState or ContainerState for CHECK/CONTAINER, the source state for SOURCE, CRITICAL/WARNING for ALERT. */
+  state: CheckState | ContainerState | SourceState | AlertState
   label: string
   since: string | null
   detail: string | null

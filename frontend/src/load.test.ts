@@ -7,7 +7,7 @@ import { ChecksView } from './ChecksView'
 import { ContainersView } from './ContainersView'
 import { OverviewView } from './OverviewView'
 import { SystemView } from './SystemView'
-import type { ChecksReport, ContainerReport, ContainerState, HistoryBucket, Load, OverviewReport, OverviewSource, SystemReport } from './types'
+import type { AlertState, ChecksReport, ContainerReport, ContainerState, HistoryBucket, Load, OverviewReport, OverviewSource, SystemReport } from './types'
 
 const respond = (status: number, body: unknown) =>
   (async () => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })) as typeof fetch
@@ -391,15 +391,41 @@ describe('metricText', () => {
   })
 })
 
+describe('Alarme im Schichtbuch', () => {
+  const alert = (name: string, severity: 'PROBLEM' | 'UNCERTAIN', detail: string) => ({
+    kind: 'ALERT' as const, severity,
+    name, state: (severity === 'PROBLEM' ? 'CRITICAL' : 'WARNING') as AlertState,
+    label: severity === 'PROBLEM' ? 'Kritischer Alarm' : 'Alarm',
+    since: '2026-11-28T06:12:04Z', detail, checkId: null,
+  })
+  it('a firing alert reads as an incident with its rule name and summary', () => {
+    const report = {
+      ...overviewReport, status: 'PROBLEM' as const,
+      counts: { ...overviewReport.counts, problem: 1, uncertain: 0 },
+      incidents: [alert('AgentContainerDown', 'PROBLEM', 'Agent-Container laeuft nicht.')],
+    }
+    const html = renderToStaticMarkup(createElement(OverviewView, { load: { kind: 'ok', report }, onShowDienste: () => {} }))
+    expect(html).toContain('AgentContainerDown')
+    expect(html).toContain('Agent-Container laeuft nicht.')
+    expect(html).toContain('Kritischer Alarm')
+  })
+  it('names the alert source in German, never the raw key', () => {
+    const report = { ...overviewReport, sources: [...overviewReport.sources,
+      { name: 'alerts' as const, state: 'OK' as const, label: 'Aktuell', lastSeenAt: '2026-11-28T07:12:04Z' }] }
+    const html = renderToStaticMarkup(createElement(OverviewView, { load: { kind: 'ok', report }, onShowDienste: () => {} }))
+    expect(html).toContain('Prometheus-Alarme')
+  })
+})
+
 describe('SystemView', () => {
   it('shows four readings and one labelled 24 h line', () => {
     const html = renderToStaticMarkup(createElement(SystemView, { load: { kind: 'ok', report: systemReport } }))
     expect(html).toContain('Disk frei (/)')
     expect(html).toContain('12,3 GB')
     expect(html).toContain('0,42')
-    expect(html.split('d="M').length - 1).toBe(1)
-    expect(html).toContain('role="img"')
-    expect(html).toContain('aria-label="CPU belegt, letzte 24 Stunden: tiefster Wert 0,0 %, höchster 31,5 %')
+    // uPlot draws on a canvas in the browser; the caption is what a screen reader gets, so it must stay exact
+    expect(html).toContain('CPU belegt, letzte 24 Stunden: tiefster Wert 0,0 %, höchster 31,5 %')
+    expect(html).toContain('sr-only')
   })
   it('a stale or empty series reads Unbekannt, never a last good number', () => {
     const report = { ...systemReport, series: { ...systemReport.series, load1: run(10, () => 9.99, 3600), cpuPercent: [] } }
@@ -410,10 +436,10 @@ describe('SystemView', () => {
     expect(html).toContain('keine Daten')
     expect(html).toContain('Keine Messwerte in den letzten 24 Stunden')
   })
-  it('a gap over ten minutes stays open in the line', () => {
-    const cpu = [...run(12, () => 5, 7200), ...run(12, () => 6)]
-    const html = renderToStaticMarkup(createElement(SystemView, { load: { kind: 'ok', report: { ...systemReport, series: { ...systemReport.series, cpuPercent: cpu } } } }))
-    expect(html.split('d="M').length - 1).toBe(2)
+  it('the canvas is hidden from screen readers, never an unlabelled graphic', () => {
+    const html = renderToStaticMarkup(createElement(SystemView, { load: { kind: 'ok', report: systemReport } }))
+    expect(html).toContain('aria-hidden="true"')
+    expect(html).not.toContain('role="img"')
   })
   it('loading is a skeleton and a failed API is an alert', () => {
     expect(renderToStaticMarkup(createElement(SystemView, { load: { kind: 'loading' } as Load<SystemReport> }))).toContain('skel')

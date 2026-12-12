@@ -2,7 +2,10 @@ package ch.omidahmadi.vpscontroller.system;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import org.springframework.web.client.RestClient;
@@ -20,10 +23,72 @@ public class PrometheusClient {
     record Result(Map<String, String> metric, List<List<Object>> values) {
     }
 
+    record AlertsResponse(String status, AlertsData data) {
+    }
+
+    record AlertsData(List<RawAlert> alerts) {
+    }
+
+    record RawAlert(Map<String, String> labels, Map<String, String> annotations, String state, String activeAt) {
+    }
+
     private final RestClient rest;
 
     public PrometheusClient(RestClient rest) {
         this.rest = rest;
+    }
+
+    /** Whether a Prometheus URL is configured at all; callers report "not configured" instead of an error. */
+    public boolean configured() {
+        return rest != null;
+    }
+
+    /**
+     * The alerts Prometheus is firing right now, newest last. Pending alerts are left out: their condition
+     * has not held for the rule's duration yet, so showing them would raise alarms the server has not raised.
+     */
+    public List<PrometheusAlert> alerts() {
+        if (rest == null) {
+            throw new MetricsUnavailableException("Prometheus ist nicht eingerichtet", null);
+        }
+        AlertsResponse body;
+        try {
+            body = rest.get().uri("/api/v1/alerts").retrieve().body(AlertsResponse.class);
+        } catch (RestClientException e) {
+            throw new MetricsUnavailableException("Prometheus nicht erreichbar: " + e.getMessage(), e);
+        }
+        if (body == null || !"success".equals(body.status()) || body.data() == null || body.data().alerts() == null) {
+            throw new MetricsUnavailableException("Prometheus hat keine gültige Alarmliste geliefert", null);
+        }
+        List<PrometheusAlert> alerts = new ArrayList<>();
+        for (RawAlert a : body.data().alerts()) {
+            if (!"firing".equals(a.state())) {
+                continue;
+            }
+            Map<String, String> labels = a.labels() == null ? Map.of() : a.labels();
+            Map<String, String> notes = a.annotations() == null ? Map.of() : a.annotations();
+            String name = labels.getOrDefault("alertname", "Unbenannter Alarm");
+            String summary = notes.get("summary");
+            if (summary == null || summary.isBlank()) {
+                summary = notes.get("description");
+            }
+            alerts.add(new PrometheusAlert(name, summary == null || summary.isBlank() ? null : summary.strip(),
+                    parseInstant(a.activeAt()), "critical".equals(labels.get("severity"))));
+        }
+        alerts.sort(Comparator.comparing(PrometheusAlert::activeAt, Comparator.nullsLast(Comparator.naturalOrder())));
+        return alerts;
+    }
+
+    /** An unparsable timestamp becomes null: the alert still shows, only its age is unknown. */
+    private static Instant parseInstant(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return OffsetDateTime.parse(raw).toInstant();
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     /** One list of {@code [unixSeconds, value]} points per returned series; non-finite values become gaps. */

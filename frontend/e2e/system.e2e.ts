@@ -46,14 +46,27 @@ test('System: vier Werte, eine 24-h-Kurve mit offener Lücke, Wechsel per Tastat
   const errors = await open(page, { status: 200, json: full })
   await expect(page.getByRole('button', { name: /Disk frei \(\/\).*12,3 GB/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /Last \(1 min\).*0,42/ })).toBeVisible()
-  await expect(page.getByRole('img', { name: /^CPU belegt, letzte 24 Stunden/ })).toBeVisible()
-  await expect(page.locator('.chart path')).toHaveCount(2)
+  // the canvas carries no text, so the caption is the reading for a screen reader
+  await expect(page.locator('.plot figcaption')).toHaveText(/^CPU belegt, letzte 24 Stunden/)
+  await expect(page.locator('.plot canvas').first()).toBeVisible()
   expect(await noHorizontalOverflow(page)).toBe(true)
   // shortcut: focus set directly, because WebKit skips buttons on Tab unless the OS keyboard-navigation setting is on
   await page.getByRole('button', { name: /RAM verfügbar/ }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('button', { name: /RAM verfügbar/ })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('img', { name: /^RAM verfügbar, letzte 24 Stunden/ })).toBeVisible()
+  await expect(page.locator('.plot figcaption')).toHaveText(/^RAM verfügbar, letzte 24 Stunden/)
+  expect(errors).toEqual([])
+})
+
+test('System: Zeigen liest den Wert an dieser Stelle ab', async ({ page }) => {
+  const errors = await open(page, { status: 200, json: full })
+  const over = page.locator('.plot .u-over')
+  await expect(over).toBeVisible()
+  const box = (await over.boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5)
+  // the legend is the payoff of the chart library: a number for the moment under the pointer
+  await expect(page.locator('.plot .u-legend')).toContainText('CPU belegt')
+  await expect(page.locator('.plot .u-legend .u-value').last()).toHaveText(/%|keine Daten/)
   expect(errors).toEqual([])
 })
 

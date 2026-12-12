@@ -11,6 +11,9 @@ import ch.omidahmadi.vpscontroller.container.ContainerService;
 import ch.omidahmadi.vpscontroller.container.ContainerState;
 import ch.omidahmadi.vpscontroller.container.ContainerView;
 import ch.omidahmadi.vpscontroller.container.SourceUnreachableException;
+import ch.omidahmadi.vpscontroller.system.MetricsUnavailableException;
+import ch.omidahmadi.vpscontroller.system.PrometheusAlert;
+import ch.omidahmadi.vpscontroller.system.PrometheusClient;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -25,12 +28,16 @@ class OverviewServiceTest {
     private final CheckRepository repository = org.mockito.Mockito.mock(CheckRepository.class);
     private final ContainerService containers = org.mockito.Mockito.mock(ContainerService.class);
     private final Heartbeat heartbeat = org.mockito.Mockito.mock(Heartbeat.class);
+    private final PrometheusClient prometheus = org.mockito.Mockito.mock(PrometheusClient.class);
 
     private OverviewService service;
 
     @BeforeEach
     void setUp() {
-        service = new OverviewService(repository, containers, heartbeat, Clock.fixed(NOW, ZoneOffset.UTC));
+        given(prometheus.configured()).willReturn(true);
+        given(prometheus.alerts()).willReturn(List.of());
+        service = new OverviewService(repository, containers, heartbeat, prometheus,
+                Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -232,5 +239,66 @@ class OverviewServiceTest {
 
     private static Overview.Source source(Overview o, String name) {
         return o.sources().stream().filter(s -> s.name().equals(name)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void firingCriticalAlertIsAProblemIncident() {
+        given(prometheus.alerts()).willReturn(List.of(new PrometheusAlert("AgentContainerDown",
+                "Agent-Container laeuft nicht.", NOW.minusSeconds(3600), true)));
+
+        Overview o = service.overview();
+
+        assertThat(o.status()).isEqualTo(OverviewStatus.PROBLEM);
+        assertThat(o.incidents()).singleElement().satisfies(i -> {
+            assertThat(i.kind()).isEqualTo(Overview.Incident.Kind.ALERT);
+            assertThat(i.name()).isEqualTo("AgentContainerDown");
+            assertThat(i.detail()).isEqualTo("Agent-Container laeuft nicht.");
+            assertThat(i.since()).isEqualTo(NOW.minusSeconds(3600));
+        });
+        assertThat(o.sources()).anySatisfy(src -> {
+            assertThat(src.name()).isEqualTo("alerts");
+            assertThat(src.state()).isEqualTo(SourceState.OK);
+        });
+    }
+
+    @Test
+    void firingWarningIsUncertainNotCalm() {
+        given(prometheus.alerts()).willReturn(List.of(new PrometheusAlert("HostDiskHigh",
+                "Platte über 85 % belegt.", NOW.minusSeconds(600), false)));
+
+        Overview o = service.overview();
+
+        assertThat(o.status()).isEqualTo(OverviewStatus.UNCERTAIN);
+        assertThat(o.counts().uncertain()).isEqualTo(1);
+    }
+
+    @Test
+    void unreachablePrometheusIsUncertain_neverSilence() {
+        // The dangerous failure is answering "calm" while the alert source is dark.
+        given(prometheus.alerts()).willThrow(new MetricsUnavailableException("weg", null));
+
+        Overview o = service.overview();
+
+        assertThat(o.status()).isEqualTo(OverviewStatus.UNCERTAIN);
+        assertThat(o.incidents()).singleElement().satisfies(i ->
+                assertThat(i.name()).isEqualTo("Alarme"));
+        assertThat(o.sources()).anySatisfy(src -> {
+            assertThat(src.name()).isEqualTo("alerts");
+            assertThat(src.state()).isEqualTo(SourceState.UNREACHABLE);
+        });
+    }
+
+    @Test
+    void withoutPrometheusTheSourceIsNotConfiguredAndNothingIsRaised() {
+        given(prometheus.configured()).willReturn(false);
+
+        Overview o = service.overview();
+
+        assertThat(o.status()).isEqualTo(OverviewStatus.CALM);
+        assertThat(o.incidents()).isEmpty();
+        assertThat(o.sources()).anySatisfy(src -> {
+            assertThat(src.name()).isEqualTo("alerts");
+            assertThat(src.state()).isEqualTo(SourceState.NOT_CONFIGURED);
+        });
     }
 }

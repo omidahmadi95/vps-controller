@@ -19,7 +19,7 @@ public record Overview(Instant checkedAt, OverviewStatus status, Counts counts, 
                            String detail, Long checkId) {
 
         public enum Kind {
-            CHECK, CONTAINER, SOURCE
+            CHECK, CONTAINER, SOURCE, ALERT
         }
 
         public enum Severity {
