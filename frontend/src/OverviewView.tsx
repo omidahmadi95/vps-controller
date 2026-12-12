@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import { CircleCheck, CircleHelp, Clock, ExternalLink, Route, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { IncidentSeverity, Load, OverviewIncident, OverviewReport, OverviewSource, RecentOutage } from './types'
-import { ageText, byDay, hhmm, clock, duration, sinceDuration, sinceText } from './load'
+import { ageText, byDay, hhmm, railDay, clock, duration, sinceDuration, sinceText } from './load'
 import { portainerContainerUrl } from './config'
 import { Alert } from './state'
 
@@ -66,7 +66,8 @@ function IncidentCard({ inc, checkedAt, onShowDienste }: { inc: OverviewIncident
   const logsUrl = inc.kind === 'CONTAINER' ? portainerContainerUrl(inc.name) : null
   return (
     <div className="entry">
-      <time dateTime={inc.since ?? undefined}>{inc.since ? hhmm(inc.since) : '—'}</time>
+      {/* an incident that began yesterday must not read as 22:40 today */}
+      <time dateTime={inc.since ?? undefined}>{inc.since ? <>{hhmm(inc.since)}{railDay(inc.since, checkedAt) && <small>{railDay(inc.since, checkedAt)}</small>}</> : '—'}</time>
       {/* shape carries the severity too: triangle = problem, ring = unclear */}
       <span className={`node ${tone}`} aria-hidden="true">
         {inc.severity === 'INFORMATIONAL' ? <i /> : <Icon size={17} strokeWidth={2} />}

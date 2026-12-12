@@ -202,6 +202,12 @@ export function dayLabel(iso: string, now = new Date()): string {
   return d.toLocaleDateString('de-CH', { weekday: 'long', day: '2-digit', month: '2-digit' })
 }
 
+/** The day under a rail time when it is not today: short enough for the 36px phone column. */
+export function railDay(iso: string, now: string): string {
+  const d = new Date(iso)
+  return d.toDateString() === new Date(now).toDateString() ? '' : d.toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit' })
+}
+
 /** Outages split into day runs, newest first, so a time never stands without its day. */
 export function byDay<T>(items: T[], at: (item: T) => string): { day: string; items: T[] }[] {
   const out: { day: string; items: T[] }[] = []

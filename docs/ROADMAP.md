@@ -103,7 +103,22 @@ No new API endpoint: the same `/api/overview`, `/api/checks`, `/api/containers` 
 - Known limit: an incident shows its cause and duration but not yet its own response-time chart; the history is
   stored but not part of the overview answer. That is Phase 4 work.
 
-## Phase 2.6 — Sharp Instrument and host context (active)
+## Phase 2.6 — Sharp Instrument and host context (complete, 2026-12-13)
+
+### Result
+
+- Petrol accent, 4/6 px radii, one page header with the only reload control, tinted incident cards.
+- System: one time window (1 h / 6 h / 24 h / 7 d) across all series, capacity rows with used-of-total, host
+  snapshot (uptime, network, disk I/O, load 5/15, I/O wait, inodes), link to the hosting panel.
+- A fifth destination, **Laufwerke**, added on the operator's request: every volume with used-of-total, inodes
+  and a fill forecast that is shown only when the 7-day slope explains the movement of free space — the real
+  root volume moves in steps, so it reads "kein stetiger Trend" instead of an invented date.
+- Dienste: state counts and mean latency; Stacks: state tabs with counts; grouping by kind only from the explicit
+  `vps-controller.category` label. Rail times carry their day when they are not today.
+- `deploy/release.sh`: release only the pushed, CI-green HEAD with all build arguments, swap with acceptance and
+  rollback.
+
+### Original scope
 
 Keep the four destinations. Distinguish firing alerts from unavailable sources, provide local search and status filters without leaking identifiers into URLs, and keep causes visible on phones. Use one time window across host metrics with explicit sample age, capacity references and an optional I/O snapshot. Verify light and dark palettes, keyboard and touch, empty results, missing metrics, and the supported time windows against the actual exporter. No new monitoring agent or server write controls.
 

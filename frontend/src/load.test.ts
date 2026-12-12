@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import { daysUntilFull, loadFilesystems, steadyTrend, metricReference, metricStats, chartTime, ageText, bucketClass, byDay, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
+import { railDay, daysUntilFull, loadFilesystems, steadyTrend, metricReference, metricStats, chartTime, ageText, bucketClass, byDay, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
 import { Readout } from './state'
 import { ChecksView } from './ChecksView'
 import { ContainersView } from './ContainersView'
@@ -514,5 +514,12 @@ describe('filesystems', () => {
     expect(daysUntilFull(100, 0)).toBeNull()
     expect(daysUntilFull(100, 5)).toBeNull()
     expect(daysUntilFull(null, -1)).toBeNull()
+  })
+})
+describe('railDay', () => {
+  it('is empty for today and a short date otherwise', () => {
+    const now = '2026-12-12T12:00:00'
+    expect(railDay('2026-12-12T08:00:00', now)).toBe('')
+    expect(railDay('2026-12-11T22:40:00', now)).toBe('11.12.')
   })
 })

@@ -148,6 +148,7 @@ main { min-width: 0; padding: 24px 24px 48px; }
 .entry { position: relative; display: grid; grid-template-columns: var(--t) var(--r) minmax(0, 1fr); column-gap: var(--g); }
 .log > .entry + .entry { margin-top: 12px; }
 .entry > time { padding-top: 2px; text-align: right; font-size: 12px; line-height: 20px; color: var(--text-3); }
+.entry > time small { display: block; font-size: 10.5px; line-height: 14px; }
 .node { position: relative; z-index: 1; height: 24px; display: grid; place-items: center; }
 .node i { display: block; width: 9px; height: 9px; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 1px var(--line-2), 0 0 0 4px var(--bg); }
 .node svg { background: var(--bg); border-radius: 50%; color: var(--bad-dot); box-shadow: 0 0 0 4px var(--bg); }
