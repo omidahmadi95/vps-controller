@@ -203,6 +203,8 @@ main { min-width: 0; padding: 24px 24px 48px; }
 .quiet .ev-t .mono { color: var(--text-2); }
 .day { margin: 20px 0 8px; }
 h2.sec { margin: 28px 0 4px; font-size: 13px; font-weight: 500; color: var(--text-3); }
+/* In the log the heading sits in the content column, so the rail does not run through its text. */
+.log > h2.sec { margin-left: calc(var(--t) + var(--r) + 2 * var(--g)); }
 .day .ev-t { font-size: 12px; font-weight: 500; color: var(--text-3); }
 
 /* Lage: only what is not fine, plus host pressure */
@@ -376,6 +378,10 @@ tr.row-warn td { background: var(--warn-bg); }
 .name, .cause, .inc-title, .notok li > span, .stack summary b { min-width: 0; overflow-wrap: anywhere; }
 .stack > summary:hover { background: var(--raised); }
 .stack > summary:focus-visible { outline-offset: -3px; }
+/* Tablet width: the name column would wrap letter by letter; 30 d and Seit are secondary. */
+@media (max-width: 1000px) {
+  .checks-table .col-30, .checks-table .col-since { display: none; }
+}
 @media (max-width: 640px) {
   .filterbar { gap: 8px; }
   .filterbar input, .filterbar select { font-size: 16px; }

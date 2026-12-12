@@ -163,7 +163,7 @@ export function OverviewView({ load, onShowDienste }: { load: Load<OverviewRepor
     <div className="shift">
       <div className="log">
         <div className="entry now">
-          <time dateTime={checkedAt}>{clock(checkedAt)}</time>
+          <time dateTime={checkedAt}>{hhmm(checkedAt)}</time>
           <span className="node" aria-hidden="true"><i /></span>
           <div>
             <h1 className={`verdict ${status.toLowerCase()}`}>{v.title}</h1>
