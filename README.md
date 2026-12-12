@@ -9,7 +9,7 @@ state and history in PostgreSQL and alerts on a state change. A React page lists
 
 ## System: host metrics
 
-Set `PROMETHEUS_URL` to a private Prometheus endpoint reachable **from the backend**, not the browser. The System tab shows available root disk space, available RAM, CPU utilisation and one-minute load for a single host. Select a metric to view its last 24 hours in five-minute steps; hovering reads the value at that moment, dragging zooms, double-click resets. Missing samples leave gaps; readings older than ten minutes are not presented as current. If Prometheus is unavailable or unconfigured, `GET /api/system` returns 503 without disabling checks or the overview. No additional metrics database or public Prometheus port is required.
+Set `PROMETHEUS_URL` to a private Prometheus endpoint reachable **from the backend**, not the browser. The System tab tracks free root disk space, available RAM, CPU utilisation, load, swap and CPU steal. `GET /api/system?range=24h` accepts `1h`, `6h`, `24h` (default) and `7d`, sampled every 15, 30, 60 and 300 seconds respectively. The host snapshot adds capacity, uptime, throughput, I/O wait, inode usage and longer load averages; missing figures are unknown, not zero. Hover or tap to read a sample. Missing samples leave gaps; readings older than ten minutes are not presented as current. If Prometheus is unavailable or unconfigured, `GET /api/system` returns 503 without disabling checks or the overview. No additional metrics database or public Prometheus port is required.
 
 The same endpoint also feeds the log: alerts Prometheus is **firing** become incidents of kind `ALERT`, with
 `severity: PROBLEM` for `severity="critical"` labels and `UNCERTAIN` for every other. Pending alerts are left

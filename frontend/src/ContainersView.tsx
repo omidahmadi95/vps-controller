@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { ContainerReport, ContainerView, Load } from './types'
 import { groupStacks } from './load'
 import { Alert, Skeleton, StateChip } from './state'
@@ -16,21 +17,39 @@ function summary(items: ContainerView[]) {
 }
 
 export function ContainersView({ load }: { load: Load<ContainerReport> }) {
+  const [query, setQuery] = useState('')
+  const [state, setState] = useState('all')
   if (load.kind === 'loading') return <Skeleton cols={COLS} />
   if (load.kind === 'unreachable') return <Alert detail={load.detail} checkedAt={load.checkedAt} />
   const { containers } = load.report
   if (containers.length === 0) return <p className="empty">Keine Container</p>
 
   const groups = groupStacks(containers)
+  const needle = query.trim().toLocaleLowerCase('de-CH')
+  const visible = groups.filter(({ stack, items }) => {
+    const tone = summary(items).tone
+    return (state === 'all' || (state === 'attention' ? tone === 'bad' || tone === 'warn' : tone === state))
+      && `${stack} ${items.map((c) => c.name).join(' ')}`.toLocaleLowerCase('de-CH').includes(needle)
+  })
   return (
     <>
-      <p className="page-h" style={{ margin: '0 0 16px' }}>
-        <span className="sub">{containers.length} Container · {groups.length} Stacks</span>
-      </p>
-      {groups.map(({ stack, items }) => {
+      <div className="filterbar" role="search" aria-label="Stacks filtern">
+        <label className="search-field">Stacks suchen
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Stack oder Container" />
+        </label>
+        <label>Stack-Zustand filtern
+          <select value={state} onChange={(e) => setState(e.target.value)}>
+            <option value="all">Alle Zustände</option><option value="attention">Gestört oder unklar</option>
+            <option value="ok">Läuft</option><option value="muted">Gestoppt</option>
+          </select>
+        </label>
+        {(query !== '' || state !== 'all') && <button type="button" className="btn" onClick={() => { setQuery(''); setState('all') }}>Filter zurücksetzen</button>}
+      </div>
+      <p className="result-count" role="status" aria-label="Suchergebnis">{visible.length === 0 ? 'Keine Stacks gefunden' : `${visible.length} von ${groups.length} Stacks · ${containers.length} Container insgesamt`}</p>
+      {visible.map(({ stack, items }) => {
         const s = summary(items)
         return (
-          <details className="card stack" key={stack} open={s.tone === 'bad' || s.tone === 'warn'}>
+          <details className="card stack" key={stack} open={s.tone === 'bad' || s.tone === 'warn' || needle.length > 0}>
             <summary>
               <span className={`chev`} aria-hidden="true">›</span>
               <b>{stack}</b>

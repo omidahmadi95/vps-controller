@@ -117,6 +117,29 @@ test('Quellen stehen einmal auf dem Schirm, nicht doppelt', async ({ page }) => 
   expect(errors).toEqual([])
 })
 
+test('Warnungen sind keine unerreichbaren Quellen; gemischte Ursachen bleiben getrennt', async ({ page }) => {
+  const warning = { kind: 'ALERT', severity: 'UNCERTAIN', name: 'DiskPressure', state: 'WARNING', label: 'Warnung', since: checkedAt, detail: 'Speicherplatz knapp', checkId: null }
+  await open(page, { ...reports.calm, status: 'UNCERTAIN', counts: { ...reports.calm.counts, uncertain: 3 },
+    incidents: [warning, { ...warning, name: 'SwapPressure' }, { ...warning, name: 'CpuPressure' }] })
+  await expect(page.getByRole('heading', { name: '3 Warnungen' })).toBeVisible()
+  await expect(page.locator('.verdict-sub')).not.toContainText('antwortet nicht')
+  await page.route('**/api/overview', (r) => r.fulfill({ json: { ...reports.dockerGone,
+    counts: { ...reports.dockerGone.counts, uncertain: 2 }, incidents: [...reports.dockerGone.incidents, warning] } }))
+  await page.reload()
+  await expect(page.getByRole('heading', { name: '1 Warnung · 1 Quelle unklar' })).toBeVisible()
+  await expect(page.locator('.verdict-sub')).toContainText('Nicht alle Zustände sind bestätigt')
+})
+
+test('Problem mit Warnung und unbekanntem Zustand erfindet keine Quelle', async ({ page }) => {
+  await open(page, { ...reports.problem, counts: { ...reports.problem.counts, uncertain: 2 }, incidents: [
+    ...reports.problem.incidents,
+    { kind: 'ALERT', severity: 'UNCERTAIN', name: 'SamplePressure', state: 'WARNING', label: 'Warnung', since: checkedAt, detail: 'Speicherplatz knapp', checkId: null },
+    { kind: 'CONTAINER', severity: 'UNCERTAIN', name: 'sample-worker-1', state: 'UNKNOWN', label: 'Unbekannt', since: null, detail: 'Zustand unbekannt', checkId: null },
+  ] })
+  await expect(page.getByRole('heading', { name: '1 Vorfall braucht dich' })).toBeVisible()
+  await expect(page.locator('.verdict-sub')).toHaveText('Dazu 1 Warnung · 1 Zustand unklar.')
+})
+
 test('Docker weg: unklar statt ruhig', async ({ page }) => {
   const errors = await open(page, reports.dockerGone)
   await expect(page.getByRole('heading', { name: '1 Quelle ist unklar' })).toBeVisible()

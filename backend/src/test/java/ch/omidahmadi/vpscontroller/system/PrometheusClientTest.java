@@ -126,6 +126,59 @@ class PrometheusClientTest {
     }
 
     @Test
+    void readsSnapshotWithMissingAmbiguousNonFiniteAndStaleValuesUnknown() {
+        server.expect(requestTo(startsWith("http://prom/api/v1/query?")))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(queryParam("query", "q"))
+                .andExpect(queryParam("time", String.valueOf(END.getEpochSecond())))
+                .andRespond(withSuccess("""
+                        {"status":"success","data":{"resultType":"vector","result":[
+                          {"metric":{"host_field":"cpuCores"},"value":[1796040000,"2"]},
+                          {"metric":{"host_field":"swapTotalBytes"},"value":[1796040000,"0"]},
+                          {"metric":{"host_field":"load5"},"value":[1796040000,"NaN"]},
+                          {"metric":{"host_field":"load15"},"value":[1796040000,"+Inf"]},
+                          {"metric":{"host_field":"memoryTotalBytes"},"value":[1796040000,"10"]},
+                          {"metric":{"host_field":"memoryTotalBytes"},"value":[1796040000,"20"]},
+                          {"metric":{"host_field":"uptimeSeconds"},"value":[1796039900,"100"]}
+                        ]}}""", MediaType.APPLICATION_JSON));
+        var values = client.querySnapshot("q", END);
+        assertThat(values.get("cpuCores")).isEqualTo(2.0);
+        assertThat(values.get("swapTotalBytes")).isZero();
+        assertThat(values.get("load5")).isNull();
+        assertThat(values.get("load15")).isNull();
+        assertThat(values.get("memoryTotalBytes")).isNull();
+        assertThat(values.get("uptimeSeconds")).isNull();
+        assertThat(values.get("diskTotalBytes")).isNull();
+        server.verify();
+    }
+
+    @Test
+    void emptySnapshotStaysUnknown() {
+        server.expect(requestTo(startsWith("http://prom/api/v1/query?")))
+                .andRespond(withSuccess("""
+                        {"status":"success","data":{"resultType":"vector","result":[]}}
+                        """, MediaType.APPLICATION_JSON));
+        assertThat(client.querySnapshot("q", END)).isEmpty();
+    }
+
+    @Test
+    void snapshotFailuresAreUnavailableNotAnEmptySnapshot() {
+        assertThatThrownBy(() -> new PrometheusClient(null).querySnapshot("q", END))
+                .isInstanceOf(MetricsUnavailableException.class);
+        for (String body : List.of("{bad", "{}",
+                "{\"status\":\"success\",\"data\":{\"resultType\":\"matrix\",\"result\":[]}}",
+                "{\"status\":\"success\",\"data\":{\"resultType\":\"vector\",\"result\":[{\"metric\":{},\"value\":[]}]}}")) {
+            server.reset();
+            server.expect(requestTo(startsWith("http://prom/")))
+                    .andRespond(withSuccess(body, MediaType.APPLICATION_JSON));
+            assertThatThrownBy(() -> client.querySnapshot("q", END)).isInstanceOf(MetricsUnavailableException.class);
+        }
+        server.reset();
+        server.expect(requestTo(startsWith("http://prom/"))).andRespond(withServerError());
+        assertThatThrownBy(() -> client.querySnapshot("q", END)).isInstanceOf(MetricsUnavailableException.class);
+    }
+
+    @Test
     void readsFiringAlertsAndSkipsPendingOnes() {
         // A pending alert has not held for its rule duration; showing it would raise an alarm the server has not.
         server.expect(requestTo(startsWith("http://prom/api/v1/alerts"))).andExpect(method(HttpMethod.GET))

@@ -1,4 +1,4 @@
-import type { CheckHistory, ChecksReport, ContainerReport, ContainerView, HistoryBucket, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemReport } from './types'
+import type { CheckHistory, ChecksReport, ContainerReport, ContainerView, HistoryBucket, HostSnapshot, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemRange, SystemReport } from './types'
 
 /** Any answer that is not the expected report counts as unreachable — never a silent empty list. */
 async function loadReport<T>(
@@ -32,11 +32,53 @@ export const loadOverview = (fetchFn: typeof fetch = fetch): Promise<Load<Overvi
 
 const METRICS: MetricKey[] = ['diskFreeBytes', 'memoryAvailableBytes', 'cpuPercent', 'load1']
 
-export const loadSystem = (fetchFn: typeof fetch = fetch): Promise<Load<SystemReport>> =>
-  loadReport('/api/system', (b) => {
+export const RANGE_LABEL: Record<SystemRange, string> = { '1h': '1 h', '6h': '6 h', '24h': '24 h', '7d': '7 Tage' }
+export const RANGE_SECONDS: Record<SystemRange, number> = { '1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800 }
+
+export const loadSystem = async (fetchFn: typeof fetch = fetch, range?: SystemRange): Promise<Load<SystemReport>> => {
+  const result = await loadReport<SystemReport>(`/api/system${range ? `?range=${range}` : ''}`, (b) => {
     const series = b.series as Record<string, unknown> | null | undefined
-    return typeof b.checkedAt === 'string' && !!series && METRICS.every((k) => Array.isArray(series[k]))
+    const host = b.host
+    return typeof b.checkedAt === 'string' && Number.isFinite(Date.parse(b.checkedAt)) && !!series
+      && METRICS.every((k) => Array.isArray(series[k]))
+      && [...METRICS, 'swapUsedPercent', 'cpuStealPercent'].every((k) => series[k] === undefined || (Array.isArray(series[k])
+        && series[k].every((p, i, all) => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0)
+          && (i === 0 || p[0] > all[i - 1][0]))))
+      && (host == null || (typeof host === 'object' && !Array.isArray(host)
+        && Object.values(host).every((v) => v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0))))
   }, fetchFn)
+  if (result.kind === 'ok') {
+    result.report.series.swapUsedPercent ??= []
+    result.report.series.cpuStealPercent ??= []
+  }
+  return result
+}
+
+export function metricStats(points: MetricPoint[]) {
+  if (!points.length) return null
+  const values = points.map((p) => p[1])
+  return { min: Math.min(...values), mean: values.reduce((sum, v) => sum + v, 0) / values.length, max: Math.max(...values) }
+}
+
+export function chartTime(at: number, range: SystemRange, axis = false): string {
+  const date = new Date(at * 1000)
+  if (range === '7d') return date.toLocaleString('de-CH', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  const time = clock(date.toISOString())
+  return axis ? time.slice(0, 5) : time
+}
+
+export function metricReference(key: MetricKey, value: number | null, host?: Partial<HostSnapshot> | null): string {
+  if (key === 'load1' || key === 'cpuPercent') return host?.cpuCores ? `bei ${host.cpuCores} Kernen` : 'Kernzahl unbekannt'
+  if (key === 'cpuStealPercent') return 'Anteil CPU-Zeit beim Hypervisor'
+  const total = key === 'diskFreeBytes' ? host?.diskTotalBytes : key === 'memoryAvailableBytes' ? host?.memoryTotalBytes : host?.swapTotalBytes
+  if (total == null) return 'Gesamt unbekannt'
+  if (key === 'swapUsedPercent' && total === 0) return 'Kein Swap eingerichtet'
+  const reference = `von ${metricText('diskFreeBytes', total)}`
+  if (value == null || total <= 0) return reference
+  if (key === 'swapUsedPercent') return `${metricText('diskFreeBytes', total * value / 100)} ${reference}`
+  // A snapshot and a range sample may differ; inconsistent capacities must not imply a measured share.
+  return value <= total ? `${reference} · ${pct((1 - value / total) * 100)} belegt` : reference
+}
 
 /** A point older than this is not "now", and a step wider than this is a gap, never a bridged line. */
 export const STALE_SECONDS = 600

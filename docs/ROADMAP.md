@@ -103,6 +103,10 @@ No new API endpoint: the same `/api/overview`, `/api/checks`, `/api/containers` 
 - Known limit: an incident shows its cause and duration but not yet its own response-time chart; the history is
   stored but not part of the overview answer. That is Phase 4 work.
 
+## Phase 2.6 — Sharp Instrument and host context (active)
+
+Keep the four destinations. Distinguish firing alerts from unavailable sources, provide local search and status filters without leaking identifiers into URLs, and keep causes visible on phones. Use one time window across host metrics with explicit sample age, capacity references and an optional I/O snapshot. Verify light and dark palettes, keyboard and touch, empty results, missing metrics, and the supported time windows against the actual exporter. No new monitoring agent or server write controls.
+
 ## Phase 3 — Expected-versus-actual drift (planned)
 
 Read the server inventory without write access and compare expected services with observed Docker state in tested Java domain logic.

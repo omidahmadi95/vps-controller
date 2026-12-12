@@ -1,0 +1,44 @@
+.sys { max-width: 1360px; gap: 20px; }
+.sys-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.sys-source { color: var(--text-3); font-family: var(--mono); font-size: 12px; }
+.sys-ranges { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; }
+.sys-ranges button { min-height: 44px; min-width: 48px; border: 1px solid transparent; border-radius: 4px; padding: 4px 10px; background: transparent; color: var(--text-2); cursor: pointer; font-family: var(--mono); }
+.sys-ranges button:hover { background: var(--raised); }
+.sys-ranges button[aria-pressed='true'] { color: var(--accent); border-color: var(--accent); background: var(--raised); }
+.sys-readings { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; gap: 1px; background: var(--line); }
+.sys-readings .metric { padding: 16px; min-width: 0; min-height: 112px; border: 0; border-radius: 0; background: var(--surface); }
+.sys-readings .metric:hover { background: var(--raised); }
+.sys-readings .metric[aria-pressed='true'] { background: var(--raised); box-shadow: inset 0 -2px var(--accent); }
+.sys-readings .metric[aria-pressed='true'] .k { color: var(--accent); }
+.sys-readings .metric .k, .sys-readings .metric .at, .sys-reference { display: block; font-size: 12px; color: var(--text-2); }
+.sys-readings .metric .v { font-size: 22px; line-height: 32px; }
+.sys-reference { margin: 4px 0; min-height: 18px; }
+.sys-readings .metric:focus-visible { position: relative; outline-offset: -3px; }
+.sys-chart, .sys-host { min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.sys h2 { font-size: 16px; font-weight: 600; margin: 0 0 16px; }
+.sys .plot { margin: 0; }
+.sys .plot .u-legend { flex-wrap: wrap; gap: 4px 18px; }
+.sys .plot .u-legend th, .sys .plot .u-legend td { padding: 4px 0; border: 0; }
+.sys .plot-hint { font-size: 12px; }
+.sys-stats { display: flex; flex-wrap: wrap; gap: 8px 24px; border-top: 1px solid var(--line); padding-top: 12px; margin: 12px 0; font-size: 12px; }
+.sys-stats div { display: flex; gap: 8px; }
+.sys-stats dt { color: var(--text-2); }
+.sys-stats dd { margin: 0; font-family: var(--mono); }
+.sys-host h2 span { font-size: 12px; color: var(--text-3); font-weight: 400; display: inline-block; margin-left: 8px; }
+.sys-host dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; margin: 0; }
+.sys-host dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.sys-host dt { font-size: 12px; color: var(--text-2); }
+.sys-host dd { font-family: var(--mono); font-size: 12px; margin: 0; }
+.sys-loading { display: grid; gap: 16px; padding: 20px; }
+@media (max-width: 1400px) { .sys-readings { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .sys { gap: 16px; }
+  .sys-readings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sys-readings .metric { padding: 12px; min-height: 108px; }
+  .sys-readings .metric .v { font-size: 20px; }
+  .sys-chart, .sys-host { padding: 12px; }
+  .sys-host dl { grid-template-columns: minmax(0, 1fr); }
+  .sys-ranges { width: 100%; }
+  .sys-ranges button { flex: 1; }
+  .sys .plot .u-legend { font-size: 12px; }
+}

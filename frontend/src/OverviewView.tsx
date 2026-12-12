@@ -5,7 +5,7 @@ import { ageText, byDay, hhmm, clock, duration, sinceDuration, sinceText } from 
 import { portainerContainerUrl } from './config'
 import { Alert } from './state'
 
-export const SOURCE_NAME: Record<string, string> = {
+const SOURCE_NAME: Record<string, string> = {
   checks: 'Dienstprüfung',
   containers: 'Docker',
   heartbeat: 'Totmann extern',
@@ -15,19 +15,32 @@ export const SOURCE_NAME: Record<string, string> = {
 const SOURCE_TONE: Record<string, string> = { OK: '', STALE: 'warn', UNREACHABLE: 'bad', NOT_CONFIGURED: 'muted' }
 
 /** The one sentence at the head of the log: what needs you, what is unclear, or the all-clear. */
-function verdict(status: OverviewReport['status'], counts: OverviewReport['counts']): { title: string; sub: string } {
+function verdict(status: OverviewReport['status'], counts: OverviewReport['counts'], incidents: OverviewIncident[]): { title: string; sub: string } {
+  const warnings = incidents.filter((i) => i.severity === 'UNCERTAIN' && i.kind === 'ALERT').length
+  const sources = incidents.filter((i) => i.severity === 'UNCERTAIN' && i.kind === 'SOURCE').length
+  const other = Math.max(0, counts.uncertain - warnings - sources)
+  const unclear = [
+    warnings > 0 ? `${warnings} ${warnings === 1 ? 'Warnung' : 'Warnungen'}` : '',
+    sources > 0 ? `${sources} ${sources === 1 ? 'Quelle' : 'Quellen'} unklar` : '',
+    other > 0 ? `${other} ${other === 1 ? 'Zustand' : 'Zustände'} unklar` : '',
+  ].filter(Boolean).join(' · ')
   if (status === 'PROBLEM') {
     return {
       title: counts.problem === 1 ? '1 Vorfall braucht dich' : `${counts.problem} Vorfälle brauchen dich`,
-      sub: counts.uncertain > 0
-        ? `Dazu ${counts.uncertain} unklare ${counts.uncertain === 1 ? 'Quelle' : 'Quellen'}.`
-        : '',
+      sub: unclear ? `Dazu ${unclear}.` : '',
     }
   }
   if (status === 'UNCERTAIN') {
-    return { title: counts.uncertain === 1 ? '1 Quelle ist unklar' : `${counts.uncertain} Quellen sind unklar`, sub: 'Nichts ist bestätigt gestört, aber eine Quelle antwortet nicht.' }
+    return {
+      title: sources > 0 && warnings === 0 && other === 0
+        ? `${sources} ${sources === 1 ? 'Quelle ist' : 'Quellen sind'} unklar`
+        : unclear || 'Zustand unklar',
+      sub: sources > 0 || other > 0
+        ? 'Nicht alle Zustände sind bestätigt.'
+        : 'Keine bestätigten Ausfälle.',
+    }
   }
-  return { title: 'Ruhige Schicht', sub: `Alle ${counts.ok} geprüften Dinge sind in Ordnung, ${counts.stopped} bewusst gestoppt.` }
+  return { title: 'Ruhige Schicht', sub: `${counts.ok} in Ordnung · ${counts.stopped} gestoppt` }
 }
 
 /**
@@ -87,7 +100,7 @@ function IncidentCard({ inc, checkedAt, onShowDienste }: { inc: OverviewIncident
                 {inc.kind === 'CHECK' && (
                   <button type="button" className="btn" onClick={onShowDienste}>Zum Dienst</button>
                 )}
-                {inc.kind === 'SOURCE' && <span className="hint">Die Quelle antwortet nicht. Andere Teile dieser Ansicht können veraltet sein.</span>}
+                {inc.kind === 'SOURCE' && <span className="hint">{inc.state === 'UNREACHABLE' ? 'Die Quelle antwortet nicht.' : 'Die Quelle liefert keinen aktuellen Zustand.'} Andere Teile dieser Ansicht können veraltet sein.</span>}
               </div>
             </div>
           </div>
@@ -113,12 +126,12 @@ function PastOutage({ outage }: { outage: RecentOutage }) {
   )
 }
 
-function Source({ s, checkedAt }: { s: OverviewSource; checkedAt: string }) {
+export function Source({ s, checkedAt }: { s: OverviewSource; checkedAt: string }) {
   const age = ageText(s.lastSeenAt, checkedAt)
   return (
     <div className="src">
       <span><i className={`dot ${SOURCE_TONE[s.state]}`} />{SOURCE_NAME[s.name] ?? s.name}</span>
-      <time>{age ?? s.label}</time>
+      <span className="source-state">{s.state !== 'OK' && <span>{s.label}</span>}<time>{age ?? (s.state === 'OK' ? s.label : '—')}</time></span>
     </div>
   )
 }
@@ -143,7 +156,7 @@ export function OverviewView({ load, onShowDienste }: { load: Load<OverviewRepor
   const { checkedAt, status, counts, incidents, sources, recentOutages } = load.report
   const needsYou = incidents.filter((i) => i.severity !== 'INFORMATIONAL')
   const notes = incidents.filter((i) => i.severity === 'INFORMATIONAL')
-  const v = verdict(status, counts)
+  const v = verdict(status, counts, incidents)
   const age = ageText(sources.find((s) => s.name === 'checks')?.lastSeenAt ?? checkedAt, checkedAt)
 
   return (

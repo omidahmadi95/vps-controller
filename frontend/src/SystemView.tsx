@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import type { Load, MetricKey, SystemReport } from './types'
-import { PERCENT, clock, latest, metricText } from './load'
+import type { HostSnapshot, Load, MetricKey, SystemRange, SystemReport } from './types'
+import { PERCENT, RANGE_LABEL, duration, latest, metricReference, metricText, pct, sinceText } from './load'
 import { Alert } from './state'
 import { TimeChart } from './TimeChart'
+import './system.css'
 
 const METRIC: Record<MetricKey, string> = {
   diskFreeBytes: 'Disk frei (/)',
@@ -10,49 +11,70 @@ const METRIC: Record<MetricKey, string> = {
   cpuPercent: 'CPU belegt',
   load1: 'Last (1 min)',
   swapUsedPercent: 'Swap belegt',
-  cpuStealPercent: 'CPU gestohlen',
+  cpuStealPercent: 'CPU-Steal',
 }
 const KEYS = Object.keys(METRIC) as MetricKey[]
+const HOST: [keyof HostSnapshot, string, 'rate' | 'percent' | 'load' | 'duration'][] = [
+  ['networkRxBytesPerSecond', 'Netzwerk · Empfang', 'rate'],
+  ['networkTxBytesPerSecond', 'Netzwerk · Versand', 'rate'],
+  ['diskReadBytesPerSecond', 'Disk · Lesen', 'rate'],
+  ['diskWriteBytesPerSecond', 'Disk · Schreiben', 'rate'],
+  ['uptimeSeconds', 'Uptime', 'duration'],
+  ['load5', 'Last · 5 min', 'load'],
+  ['load15', 'Last · 15 min', 'load'],
+  ['cpuIoWaitPercent', 'CPU · I/O-Wartezeit', 'percent'],
+  ['inodesUsedPercent', 'Inodes belegt', 'percent'],
+]
 
-export function SystemView({ load }: { load: Load<SystemReport> }) {
+export function SystemView({ load, range = '24h', onRangeChange }: {
+  load: Load<SystemReport>; range?: SystemRange; onRangeChange?: (range: SystemRange) => void
+}) {
   const [shown, setShown] = useState<MetricKey>('cpuPercent')
-  if (load.kind === 'loading') {
-    return (
-      <div>
-        <div className="figs card" aria-hidden="true">
-          {KEYS.map((k) => <div key={k}><span className="skel" /><span className="skel" /></div>)}
-        </div>
-        <span className="sr-only">Wird geladen</span>
-      </div>
-    )
-  }
-  if (load.kind === 'unreachable') return <Alert detail={load.detail} checkedAt={load.checkedAt} />
-
-  const { checkedAt, series } = load.report
-  const points = series[shown]
-  // CPU is a percentage; the others are scaled to their own range with headroom.
+  const report = load.kind === 'ok' ? load.report : null
+  const points = report?.series[shown] ?? []
   const top = PERCENT.includes(shown) ? 100 : Math.max(...points.map((p) => p[1]), 0) * 1.1 || 1
   return (
     <div className="sys">
-      <div className="card sys-main">
-        <div className="figs" role="group" aria-label="Messwert für die Kurve wählen">
-          {KEYS.map((k) => {
-            const { value, at } = latest(series[k], checkedAt)
-            return (
-              <button type="button" className="metric" key={k} aria-pressed={shown === k} onClick={() => setShown(k)}>
-                <span className="k">{METRIC[k]}</span>
-                <b className="v">{value == null ? 'Unbekannt' : metricText(k, value)}</b>
-                <span className="at">{at == null ? 'keine Daten' : `${value == null ? 'zuletzt' : 'Stand'} ${clock(new Date(at * 1000).toISOString())}`}</span>
-              </button>
-            )
-          })}
+      <div className="sys-toolbar">
+        <span className="sys-source">Prometheus{report ? ` · Abfrage ${sinceText(report.checkedAt, new Date(report.checkedAt))}` : ''}</span>
+        <div className="sys-ranges" role="group" aria-label="Zeitraum für alle Messwerte">
+          {(Object.keys(RANGE_LABEL) as SystemRange[]).map((r) => (
+            <button type="button" key={r} aria-pressed={range === r} onClick={() => onRangeChange?.(r)}>{RANGE_LABEL[r]}</button>
+          ))}
         </div>
-        <h2 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 500, display: 'flex', justifyContent: 'space-between' }}>
-          <span>{METRIC[shown]} · 24 h</span>
-          <span className="mono" style={{ fontWeight: 400, fontSize: 12, color: 'var(--text-3)' }}>Prometheus</span>
-        </h2>
-        <TimeChart name={METRIC[shown]} metric={shown} points={points} top={top} />
       </div>
+      {load.kind === 'loading' ? <div className="sys-loading" role="status"><span className="skel" /><span className="skel" /><span className="sr-only">Wird geladen</span></div>
+        : load.kind === 'unreachable' ? <Alert detail={load.detail} checkedAt={load.checkedAt} />
+          : report && <>
+            <div className="sys-readings" role="group" aria-label="Messwert für die Kurve wählen">
+              {KEYS.map((k) => {
+                const { value, at } = latest(report.series[k] ?? [], report.checkedAt)
+                return (
+                  <button type="button" className="metric" key={k} aria-pressed={shown === k} onClick={() => setShown(k)}>
+                    <span className="k">{METRIC[k]}</span>
+                    <b className="v">{value == null ? 'Unbekannt' : metricText(k, value)}</b>
+                    <span className="sys-reference">{metricReference(k, value, report.host)}</span>
+                    <span className="at">{at == null ? 'keine Daten' : `${value == null ? 'zuletzt' : 'Stand'} ${sinceText(new Date(at * 1000).toISOString(), new Date(report.checkedAt))}`}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <section className="sys-chart" aria-labelledby="system-chart-heading">
+              <h2 id="system-chart-heading">{METRIC[shown]} · {RANGE_LABEL[range]}</h2>
+              <TimeChart name={METRIC[shown]} metric={shown} points={points} top={top} range={range} checkedAt={report.checkedAt} />
+            </section>
+            <section className="sys-host" aria-labelledby="system-host-heading">
+              <h2 id="system-host-heading">Host-Messwerte <span>Momentaufnahme</span></h2>
+              <dl>
+                {HOST.map(([key, label, format]) => {
+                  const value = report.host?.[key]
+                  const text = value == null ? '—' : format === 'rate' ? `${(value / 1e6).toFixed(2).replace('.', ',')} MB/s`
+                    : format === 'percent' ? pct(value) : format === 'duration' ? duration(value) : metricText('load1', value)
+                  return <div key={key}><dt>{label}</dt><dd>{value == null ? <span aria-label="Nicht verfügbar">—</span> : text}</dd></div>
+                })}
+              </dl>
+            </section>
+          </>}
     </div>
   )
 }

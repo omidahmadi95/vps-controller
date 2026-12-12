@@ -6,12 +6,14 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-/** Read-only range queries against the Prometheus HTTP API. A {@code null} client means "not configured". */
+/** Read-only queries against the Prometheus HTTP API. A {@code null} client means "not configured". */
 public class PrometheusClient {
 
     record Response(String status, Data data) {
@@ -20,7 +22,7 @@ public class PrometheusClient {
     record Data(String resultType, List<Result> result) {
     }
 
-    record Result(Map<String, String> metric, List<List<Object>> values) {
+    record Result(Map<String, String> metric, List<List<Object>> values, List<Object> value) {
     }
 
     record AlertsResponse(String status, AlertsData data) {
@@ -90,6 +92,44 @@ public class PrometheusClient {
             return OffsetDateTime.parse(raw).toInstant();
         } catch (DateTimeParseException e) {
             return null;
+        }
+    }
+
+    /** Grouped host fields; absent, ambiguous, stale and non-finite readings stay unknown. */
+    public Map<String, Double> querySnapshot(String query, Instant at) {
+        if (rest == null) {
+            throw new MetricsUnavailableException("Prometheus ist nicht eingerichtet", null);
+        }
+        Response body;
+        try {
+            body = rest.get().uri("/api/v1/query?query={q}&time={t}", query, at.getEpochSecond())
+                    .retrieve().body(Response.class);
+        } catch (RestClientException e) {
+            throw new MetricsUnavailableException("Prometheus nicht erreichbar: " + e.getMessage(), e);
+        }
+        if (body == null || !"success".equals(body.status()) || body.data() == null
+                || !"vector".equals(body.data().resultType()) || body.data().result() == null) {
+            throw new MetricsUnavailableException("Prometheus hat keinen gültigen Host-Snapshot geliefert", null);
+        }
+        try {
+            Map<String, Double> fields = new HashMap<>();
+            var seen = new HashSet<String>();
+            for (Result r : body.data().result()) {
+                double timestamp = ((Number) r.value().get(0)).doubleValue();
+                String raw = String.valueOf(r.value().get(1));
+                double value = raw.endsWith("Inf") ? Double.NaN : Double.parseDouble(raw);
+                String field = r.metric().get("host_field");
+                boolean unique = seen.add(field);
+                if (field != null && unique && Double.isFinite(value) && Double.isFinite(timestamp)
+                        && timestamp <= at.getEpochSecond() && timestamp > at.getEpochSecond() - 60) {
+                    fields.put(field, value);
+                } else {
+                    fields.remove(field);
+                }
+            }
+            return fields;
+        } catch (RuntimeException e) {
+            throw new MetricsUnavailableException("Prometheus hat einen unlesbaren Host-Snapshot geliefert", e);
         }
     }
 

@@ -26,11 +26,21 @@ class SystemControllerTest {
     SystemService service;
 
     @Test
+    void rejectsUnsupportedRangesBeforeCallingTheSource() throws Exception {
+        for (String range : List.of("30d", "", "1H", "0", "node_load1")) {
+            mvc.perform(get("/api/system").param("range", range)).andExpect(status().isBadRequest());
+        }
+        org.mockito.Mockito.verifyNoInteractions(service);
+    }
+
+    @Test
     void serialisesTheContract() throws Exception {
         given(service.system()).willReturn(new SystemService.SystemReport(Instant.parse("2026-11-30T12:07:31Z"),
                 new SystemService.Series(List.of(List.of(1796558400L, 17751031808.0)), List.of(), List.of(List.of(1796558400L, 12.5)),
                         List.of(List.of(1796558400L, 0.42)), List.of(List.of(1796558400L, 68.5)),
-                        List.of(List.of(1796558400L, 7.7)))));
+                        List.of(List.of(1796558400L, 7.7))),
+                new SystemService.Host(1000.0, 2000.0, 0.0, 2.0, 300.0,
+                        10.0, 20.0, 30.0, 40.0, 0.5, 0.2, 1.0, null)));
 
         mvc.perform(get("/api/system"))
                 .andExpect(status().isOk())
@@ -41,7 +51,35 @@ class SystemControllerTest {
                 .andExpect(jsonPath("$.series.cpuPercent[0][1]").value(12.5))
                 .andExpect(jsonPath("$.series.load1[0][1]").value(0.42))
                 .andExpect(jsonPath("$.series.swapUsedPercent[0][1]").value(68.5))
-                .andExpect(jsonPath("$.series.cpuStealPercent[0][1]").value(7.7));
+                .andExpect(jsonPath("$.series.cpuStealPercent[0][1]").value(7.7))
+                .andExpect(jsonPath("$.host.diskTotalBytes").value(1000.0))
+                .andExpect(jsonPath("$.host.memoryTotalBytes").value(2000.0))
+                .andExpect(jsonPath("$.host.swapTotalBytes").value(0.0))
+                .andExpect(jsonPath("$.host.cpuCores").value(2.0))
+                .andExpect(jsonPath("$.host.uptimeSeconds").value(300.0))
+                .andExpect(jsonPath("$.host.networkRxBytesPerSecond").value(10.0))
+                .andExpect(jsonPath("$.host.networkTxBytesPerSecond").value(20.0))
+                .andExpect(jsonPath("$.host.diskReadBytesPerSecond").value(30.0))
+                .andExpect(jsonPath("$.host.diskWriteBytesPerSecond").value(40.0))
+                .andExpect(jsonPath("$.host.load5").value(0.5))
+                .andExpect(jsonPath("$.host.load15").value(0.2))
+                .andExpect(jsonPath("$.host.cpuIoWaitPercent").value(1.0))
+                .andExpect(jsonPath("$.host", org.hamcrest.Matchers.hasKey("inodesUsedPercent")))
+                .andExpect(jsonPath("$.host.inodesUsedPercent").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    void forwardsEverySupportedRange() throws Exception {
+        for (String range : List.of("1h", "6h", "24h", "7d")) {
+            given(service.system(range)).willReturn(new SystemService.SystemReport(
+                    Instant.parse("2026-11-30T12:07:31Z"),
+                    new SystemService.Series(List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
+                    new SystemService.Host(null, null, null, null, null, null, null, null, null, null, null, null, null)));
+            mvc.perform(get("/api/system").param("range", range)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.host").isMap())
+                    .andExpect(jsonPath("$.host.cpuCores").value(org.hamcrest.Matchers.nullValue()));
+            org.mockito.Mockito.verify(service).system(range);
+        }
     }
 
     @Test

@@ -2,30 +2,30 @@
 name: VPS Controller
 description: Private night-shift logbook for one server — what is wrong now, since when, and why
 colors:
-  ink-bg: "#0b0d14"
-  ink-side: "#07080d"
-  ink-surface: "#11141c"
-  ink-raised: "#1a1e28"
-  ink-sunk: "#0e1118"
-  ink-text: "#eef0f5"
-  ink-text-2: "#a3a9b8"
-  ink-text-3: "#8b93a7"
-  paper-bg: "#f5f7fa"
-  paper-side: "#eceff4"
+  ink-bg: "#0f1419"
+  ink-side: "#0a0f14"
+  ink-surface: "#151b21"
+  ink-raised: "#232b33"
+  ink-sunk: "#1b2229"
+  ink-text: "#dee3ea"
+  ink-text-2: "#b5c1be"
+  ink-text-3: "#9ba9a6"
+  paper-bg: "#f7f9ff"
+  paper-side: "#f0f4fb"
   paper-surface: "#ffffff"
-  paper-text: "#111827"
-  paper-text-2: "#4b5565"
-  paper-text-3: "#5d6679"
-  now-dark: "#82b0ff"
-  now-light: "#1d4ed8"
-  bad-dark: "#ff9ba0"
-  bad-dot-dark: "#e5484d"
-  bad-light: "#b91c1c"
+  paper-text: "#171c21"
+  paper-text-2: "#3c4947"
+  paper-text-3: "#566461"
+  now-dark: "#4fdbc8"
+  now-light: "#006b5f"
+  bad-dark: "#ffb4ab"
+  bad-dot-dark: "#ffb4ab"
+  bad-light: "#ba1a1a"
   badge-bad: "#dc2626"
-  warn-dark: "#f2bd63"
-  warn-light: "#8a5a06"
-  ok-dark: "#6ed6a0"
-  ok-light: "#15803d"
+  warn-dark: "#ffb95f"
+  warn-light: "#855300"
+  ok-dark: "#34d399"
+  ok-light: "#047857"
 typography:
   verdict:
     fontFamily: "Atkinson Hyperlegible Next, system-ui, sans-serif"
@@ -57,9 +57,9 @@ typography:
     fontSize: "12px"
     fontWeight: 400
 rounded:
-  chip: "6px"
-  control: "8px"
-  card: "14px"
+  chip: "4px"
+  control: "4px"
+  card: "6px"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -104,7 +104,7 @@ the default and the font is chosen for glance-legibility.
 
 Restrained: an ink-tinted near-black ramp (paper ramp in light mode), three text roles, and colour only with meaning.
 
-- **Cobalt = now and selection, nothing else.** The Jetzt diamond, the live stamp value, the selected tab. Charts and
+- **Petrol = now and selection, nothing else.** The Jetzt diamond, the live stamp value, the selected tab. Charts and
   historical traces are neutral grey; links are neutral with an underline.
 - **Red = open incident** (border tint, chip, rail node). **Amber = deviation / pressure** (drift, swap, certificate).
   **Green = recovered** past events and fresh sources.
@@ -157,5 +157,5 @@ triangle; past nodes are small dots (green recovered, hollow quiet).
 - Do say what is confirmed vs. inferred ("Bestätigt ist nur der gemeinsame Weg").
 - Do keep motion to state: chevron rotate, body expand 260 ms, press scale .98; nothing loops except the live stamp text.
 - Don't add stat-card grids, sparklines, gradients, glass on content, or a side bar on rounded boxes.
-- Don't use cobalt for history or decoration.
+- Don't use petrol for history or decoration.
 - Don't add actions that act on the server; the controller links out.

@@ -27,19 +27,64 @@ class SystemServiceTest {
     private final SystemService service = new SystemService(client, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
-    void askesTwentyFourHoursInOneMinuteStepsEndingAtTheLastFullStep() {
+    void asksTwentyFourHoursInOneMinuteStepsEndingNow() {
         given(client.queryRange(anyString(), any(), any(), any())).willReturn(List.of(POINTS));
 
         SystemService.SystemReport report = service.system();
 
-        // 12:07:31 snapped down to the one-minute grid
-        Instant end = Instant.parse("2026-11-30T12:07:00Z");
+        Instant end = NOW;
         ArgumentCaptor<String> queries = ArgumentCaptor.forClass(String.class);
         verify(client, org.mockito.Mockito.times(6))
                 .queryRange(queries.capture(), eq(end.minus(Duration.ofHours(24))), eq(end), eq(Duration.ofMinutes(1)));
         assertThat(queries.getAllValues()).allSatisfy(q -> assertThat(q).contains("up == 1"));
         assertThat(report.checkedAt()).isEqualTo(NOW);
         assertThat(report.series().load1()).isEqualTo(POINTS);
+    }
+
+    @Test
+    void supportedWindowsKeepSixQueriesAndOneSnapshot() {
+        String[] ranges = {"1h", "6h", "24h", "7d"};
+        long[] hours = {1, 6, 24, 168};
+        long[] steps = {15, 30, 60, 300};
+        for (int i = 0; i < ranges.length; i++) {
+            org.mockito.Mockito.reset(client);
+            given(client.queryRange(anyString(), any(), any(), any())).willReturn(List.of(POINTS));
+            given(client.querySnapshot(anyString(), eq(NOW)))
+                    .willReturn(java.util.Map.of("cpuCores", 2.0, "swapTotalBytes", 0.0));
+            var report = service.system(ranges[i]);
+            verify(client, org.mockito.Mockito.times(6)).queryRange(anyString(),
+                    eq(NOW.minus(Duration.ofHours(hours[i]))), eq(NOW), eq(Duration.ofSeconds(steps[i])));
+            verify(client).querySnapshot(SystemService.HOST, NOW);
+            assertThat(report.host().cpuCores()).isEqualTo(2.0);
+            assertThat(report.host().swapTotalBytes()).isZero();
+            assertThat(report.host().diskTotalBytes()).isNull();
+        }
+    }
+
+    @Test
+    void mapsEveryHostFieldWithoutScaling() {
+        String[] fields = {"diskTotalBytes", "memoryTotalBytes", "swapTotalBytes", "cpuCores", "uptimeSeconds",
+                "networkRxBytesPerSecond", "networkTxBytesPerSecond", "diskReadBytesPerSecond",
+                "diskWriteBytesPerSecond", "load5", "load15", "cpuIoWaitPercent", "inodesUsedPercent"};
+        var snapshot = new java.util.HashMap<String, Double>();
+        for (int i = 0; i < fields.length; i++) {
+            snapshot.put(fields[i], (double) i);
+        }
+        given(client.querySnapshot(anyString(), any())).willReturn(snapshot);
+        assertThat(service.system().host()).isEqualTo(new SystemService.Host(
+                0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0));
+    }
+
+    @Test
+    void aFailedSnapshotDoesNotReturnAnApparentlyCompleteReport() {
+        given(client.querySnapshot(anyString(), any())).willThrow(new MetricsUnavailableException("down", null));
+        assertThatThrownBy(service::system).isInstanceOf(MetricsUnavailableException.class);
+    }
+
+    @Test
+    void hostQueryIsGuardedAndExcludesVirtualDevices() {
+        assertThat(SystemService.HOST).contains("host_field", "up == 1", "timestamp(up)",
+                "device!~", "lo|", "sr[0-9]+", "count by (instance, job)");
     }
 
     @Test

@@ -118,10 +118,27 @@ export type MetricKey =
   | 'load1'
   | 'swapUsedPercent'
   | 'cpuStealPercent'
-/** [unix seconds, value]; 24 h at a 5 min step, gaps left out. */
+export type SystemRange = '1h' | '6h' | '24h' | '7d'
+export interface HostSnapshot {
+  diskTotalBytes: number | null
+  memoryTotalBytes: number | null
+  swapTotalBytes: number | null
+  cpuCores: number | null
+  uptimeSeconds: number | null
+  networkRxBytesPerSecond: number | null
+  networkTxBytesPerSecond: number | null
+  diskReadBytesPerSecond: number | null
+  diskWriteBytesPerSecond: number | null
+  load5: number | null
+  load15: number | null
+  cpuIoWaitPercent: number | null
+  inodesUsedPercent: number | null
+}
+/** [unix seconds, value]; missing samples stay gaps. */
 export type MetricPoint = [number, number]
 
 export interface SystemReport {
   checkedAt: string
   series: Record<MetricKey, MetricPoint[]>
+  host?: Partial<HostSnapshot> | null
 }

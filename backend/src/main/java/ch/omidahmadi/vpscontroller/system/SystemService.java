@@ -4,10 +4,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 
 /**
- * The host series of the last 24 hours, from fixed server-side queries only. Every query keeps a sample
+ * Selected host series and snapshot, from fixed server-side queries only. Every query keeps a sample
  * only while its target's {@code up} is 1, so a dead exporter turns into a gap, never a frozen last value.
  */
 @Service
@@ -18,16 +19,16 @@ public class SystemService {
                          List<List<Number>> swapUsedPercent, List<List<Number>> cpuStealPercent) {
     }
 
-    public record SystemReport(Instant checkedAt, Series series) {
+    public record Host(Double diskTotalBytes, Double memoryTotalBytes, Double swapTotalBytes, Double cpuCores,
+                       Double uptimeSeconds, Double networkRxBytesPerSecond, Double networkTxBytesPerSecond,
+                       Double diskReadBytesPerSecond, Double diskWriteBytesPerSecond, Double load5, Double load15,
+                       Double cpuIoWaitPercent, Double inodesUsedPercent) {
     }
 
-    static final Duration WINDOW = Duration.ofHours(24);
-    /**
-     * Prometheus scrapes every 15 s. A five-minute step made the headline figure up to five minutes old and
-     * averaged real spikes away; one minute keeps 1440 points per series, which uPlot draws without effort.
-     */
-    static final Duration STEP = Duration.ofMinutes(1);
-    private static final String FRESH = " and on (instance, job) up == 1";
+    public record SystemReport(Instant checkedAt, Series series, Host host) {
+    }
+
+    private static final String FRESH = " and on (instance, job) (up == 1 and time() - timestamp(up) < 60)";
 
     static final String DISK = "node_filesystem_avail_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay|rootfs\"}" + FRESH;
     static final String MEMORY = "node_memory_MemAvailable_bytes" + FRESH;
@@ -42,6 +43,29 @@ public class SystemService {
     static final String STEAL = "100 * avg by (instance, job) (rate(node_cpu_seconds_total{mode=\"steal\"}[5m]))"
             + FRESH;
 
+    private static final String ROOT = "{mountpoint=\"/\",fstype!~\"tmpfs|overlay|rootfs\"}";
+    private static final String NETWORK = "{device!~\"lo|veth.*|docker.*|br-.*|virbr.*|vnet.*|tun.*|tap.*\"}";
+    private static final String DISKS = "{device!~\"sr[0-9]+|loop[0-9]+|ram[0-9]+|fd[0-9]+\"}";
+
+    // One instant vector, with a stable field label so no extra range queries are needed.
+    static final String HOST = String.join(" or ",
+            field("diskTotalBytes", "node_filesystem_size_bytes" + ROOT),
+            field("memoryTotalBytes", "node_memory_MemTotal_bytes"),
+            field("swapTotalBytes", "node_memory_SwapTotal_bytes"),
+            field("cpuCores", "count by (instance, job) (node_cpu_seconds_total{mode=\"idle\"})"),
+            field("uptimeSeconds", "time() - node_boot_time_seconds"),
+            field("networkRxBytesPerSecond", "sum by (instance, job) (rate(node_network_receive_bytes_total" + NETWORK + "[5m]))"),
+            field("networkTxBytesPerSecond", "sum by (instance, job) (rate(node_network_transmit_bytes_total" + NETWORK + "[5m]))"),
+            field("diskReadBytesPerSecond", "sum by (instance, job) (rate(node_disk_read_bytes_total" + DISKS + "[5m]))"),
+            field("diskWriteBytesPerSecond", "sum by (instance, job) (rate(node_disk_written_bytes_total" + DISKS + "[5m]))"),
+            field("load5", "node_load5"), field("load15", "node_load15"),
+            field("cpuIoWaitPercent", "100 * avg by (instance, job) (rate(node_cpu_seconds_total{mode=\"iowait\"}[5m]))"),
+            field("inodesUsedPercent", "100 * (1 - node_filesystem_files_free" + ROOT + " / node_filesystem_files" + ROOT + ")"));
+
+    private static String field(String name, String query) {
+        return "label_replace((" + query + ")" + FRESH + ", \"host_field\", \"" + name + "\", \"__name__\", \".*\")";
+    }
+
     private final PrometheusClient client;
     private final Clock clock;
 
@@ -51,18 +75,40 @@ public class SystemService {
     }
 
     public SystemReport system() {
+        return system("24h");
+    }
+
+    public SystemReport system(String range) {
+        Duration window = switch (range) {
+            case "1h" -> Duration.ofHours(1);
+            case "6h" -> Duration.ofHours(6);
+            case "24h" -> Duration.ofHours(24);
+            case "7d" -> Duration.ofDays(7);
+            default -> throw new IllegalArgumentException("Unsupported system range");
+        };
+        Duration step = Duration.ofSeconds(switch (range) {
+            case "1h" -> 15;
+            case "6h" -> 30;
+            case "24h" -> 60;
+            default -> 300;
+        });
         Instant now = clock.instant();
-        // Align to the step so consecutive refreshes return the same timestamps.
-        Instant end = Instant.ofEpochSecond(now.getEpochSecond() / STEP.toSeconds() * STEP.toSeconds());
-        Instant start = end.minus(WINDOW);
-        return new SystemReport(now, new Series(single(DISK, start, end), single(MEMORY, start, end),
-                single(CPU, start, end), single(LOAD, start, end), single(SWAP, start, end),
-                single(STEAL, start, end)));
+        Instant end = Instant.ofEpochSecond(now.getEpochSecond());
+        Instant start = end.minus(window);
+        Series series = new Series(single(DISK, start, end, step), single(MEMORY, start, end, step),
+                single(CPU, start, end, step), single(LOAD, start, end, step), single(SWAP, start, end, step),
+                single(STEAL, start, end, step));
+        Map<String, Double> h = client.querySnapshot(HOST, end);
+        Host host = new Host(h.get("diskTotalBytes"), h.get("memoryTotalBytes"), h.get("swapTotalBytes"),
+                h.get("cpuCores"), h.get("uptimeSeconds"), h.get("networkRxBytesPerSecond"),
+                h.get("networkTxBytesPerSecond"), h.get("diskReadBytesPerSecond"), h.get("diskWriteBytesPerSecond"),
+                h.get("load5"), h.get("load15"), h.get("cpuIoWaitPercent"), h.get("inodesUsedPercent"));
+        return new SystemReport(now, series, host);
     }
 
     /** A single-host view: no series or several (which host?) both mean "no data", never a guess. */
-    private List<List<Number>> single(String query, Instant start, Instant end) {
-        List<List<List<Number>>> series = client.queryRange(query, start, end, STEP);
+    private List<List<Number>> single(String query, Instant start, Instant end, Duration step) {
+        List<List<List<Number>>> series = client.queryRange(query, start, end, step);
         return series.size() == 1 ? series.getFirst() : List.of();
     }
 }

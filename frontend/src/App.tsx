@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, Cpu, Globe, Layers, type LucideIcon } from 'lucide-react'
 import { ChecksView } from './ChecksView'
 import { ContainersView } from './ContainersView'
-import { OverviewView, SOURCE_NAME } from './OverviewView'
+import { OverviewView, Source } from './OverviewView'
 import { SystemView } from './SystemView'
-import { ageText, clock, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem } from './load'
-import type { ChecksReport, ContainerReport, HistoryBucket, Load, OverviewReport, SystemReport } from './types'
+import { clock, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem } from './load'
+import type { ChecksReport, ContainerReport, HistoryBucket, Load, OverviewReport, SystemRange, SystemReport } from './types'
 
 type Tab = 'schichtbuch' | 'dienste' | 'stacks' | 'system'
 
@@ -22,6 +22,9 @@ export default function App() {
   const [checks, setChecks] = useState<Load<ChecksReport>>({ kind: 'loading' })
   const [containers, setContainers] = useState<Load<ContainerReport>>({ kind: 'loading' })
   const [system, setSystem] = useState<Load<SystemReport>>({ kind: 'loading' })
+  const [systemRange, setSystemRange] = useState<SystemRange>('24h')
+  const systemRequest = useRef(0)
+  const invalidateSystem = useCallback(() => { systemRequest.current++ }, [])
   const [history, setHistory] = useState<Record<number, HistoryBucket[]>>({})
   const [busy, setBusy] = useState(true)
   const [live, setLive] = useState('')
@@ -56,37 +59,34 @@ export default function App() {
 
   const refreshSystem = useCallback(async () => {
     setBusy(true)
-    const next = await loadSystem()
+    const request = ++systemRequest.current
+    const next = await loadSystem(fetch, systemRange)
+    if (request !== systemRequest.current) return
     setSystem(next)
     if (next.kind === 'ok') setLive(`Aktualisiert ${clock(next.report.checkedAt)}`)
     setBusy(false)
-  }, [])
+  }, [systemRange])
 
   const refresh = { schichtbuch: refreshOverview, dienste: refreshChecks, stacks: refreshContainers, system: refreshSystem }[tab]
   useEffect(() => {
     void refresh()
-  }, [refresh])
+    return invalidateSystem
+  }, [refresh, invalidateSystem])
   useEffect(() => {
     const id = setInterval(() => {
       if (tab === 'schichtbuch') void refreshOverview()
       if (tab === 'dienste') void refreshChecks()
       if (tab === 'system') void refreshSystem()
+      if (tab === 'stacks') void refreshContainers()
     }, 30_000)
     return () => clearInterval(id)
-  }, [tab, refreshOverview, refreshChecks, refreshSystem])
+  }, [tab, refreshOverview, refreshChecks, refreshSystem, refreshContainers])
 
   // Nav counts read the same fixture as the view they lead to.
   const problem = overview.kind === 'ok' ? overview.report.counts.problem : null
   const down = checks.kind === 'ok' ? checks.report.checks.filter((c) => c.state === 'DOWN').length : null
   const degraded = containers.kind === 'ok'
     ? containers.report.containers.filter((c) => c.state === 'DEGRADED' || c.state === 'UNREACHABLE').length : null
-  const checkedAt = tab === 'schichtbuch'
-    ? (overview.kind === 'ok' ? overview.report.checkedAt : null)
-    : tab === 'dienste'
-      ? (checks.kind === 'ok' ? checks.report.checkedAt : null)
-      : tab === 'stacks' && containers.kind === 'ok' ? containers.report.checkedAt : null
-  const sources = overview.kind === 'ok' ? overview.report.sources : []
-
   return (
     // the view is on the root so CSS can drop what a view already shows
     <div className={`app tab-${tab}`}>
@@ -108,12 +108,10 @@ export default function App() {
           })}
         </nav>
         <div className="side-foot" aria-label="Datenstand">
-          {sources.map((s) => (
-            <div className="src" key={s.name}>
-              <span><i className={`dot ${s.state === 'OK' ? '' : s.state === 'STALE' ? 'warn' : s.state === 'UNREACHABLE' ? 'bad' : 'muted'}`} />{SOURCE_NAME[s.name] ?? s.name}</span>
-              <time>{ageText(s.lastSeenAt, checkedAt ?? new Date().toISOString()) ?? s.label}</time>
-            </div>
-          ))}
+          {overview.kind === 'ok' && <>
+            <span>Stand {clock(overview.report.checkedAt)}</span>
+            {overview.report.sources.map((s) => <Source key={s.name} s={s} checkedAt={overview.report.checkedAt} />)}
+          </>}
         </div>
       </aside>
 
@@ -139,8 +137,13 @@ export default function App() {
               </>
             ) : (
               <>
-                <div className="page-h"><h1>System</h1><span className="sub">Prometheus, 24 h</span></div>
-                <SystemView load={system} />
+                <div className="page-h"><h1>System</h1></div>
+                <SystemView load={system} range={systemRange} onRangeChange={(range) => {
+                  if (range === systemRange) return
+                  invalidateSystem()
+                  setSystem({ kind: 'loading' })
+                  setSystemRange(range)
+                }} />
               </>
             )}
         <p className="sr-only" role="status" aria-live="polite">{live}</p>

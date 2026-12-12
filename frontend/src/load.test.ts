@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import { ageText, bucketClass, byDay, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
+import { metricReference, metricStats, chartTime, ageText, bucketClass, byDay, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
 import { Readout } from './state'
 import { ChecksView } from './ChecksView'
 import { ContainersView } from './ContainersView'
@@ -341,6 +341,48 @@ const systemReport: SystemReport = {
     cpuStealPercent: run(288, () => 7.7),
   },
 }
+
+describe('system ranges and host context', () => {
+  it('requests the selected window and keeps the default endpoint compatible', async () => {
+    const paths: string[] = []
+    const fetcher = (async (path) => { paths.push(String(path)); return respond(200, systemReport)('') }) as typeof fetch
+    await loadSystem(fetcher)
+    await loadSystem(fetcher, '7d')
+    expect(paths).toEqual(['/api/system', '/api/system?range=7d'])
+  })
+  it('rejects malformed points, invalid times and invalid host numbers', async () => {
+    for (const report of [
+      { ...systemReport, checkedAt: 'bad' },
+      { ...systemReport, series: { ...systemReport.series, cpuPercent: [[sysEnd, 'oops']] } },
+      { ...systemReport, host: { cpuCores: -1 } },
+    ]) expect((await loadSystem(respond(200, report))).kind).toBe('unreachable')
+  })
+  it('computes min, mean and max only from available samples', () => {
+    expect(metricStats([[1, 2], [2, 8], [9, 5]])).toEqual({ min: 2, mean: 5, max: 8 })
+    expect(metricStats([])).toBeNull()
+  })
+  it('uses measured capacity and never invents a missing reference', () => {
+    expect(metricReference('diskFreeBytes', 2e9, { diskTotalBytes: 10e9 })).toBe('von 10,0 GB · 80,0 % belegt')
+    expect(metricReference('load1', 0.4, { cpuCores: 2 })).toBe('bei 2 Kernen')
+    expect(metricReference('memoryAvailableBytes', 2e9)).toBe('Gesamt unbekannt')
+    expect(metricReference('diskFreeBytes', null, { diskTotalBytes: 10e9 })).not.toContain('%')
+    expect(metricReference('swapUsedPercent', 0, { swapTotalBytes: 0 })).toBe('Kein Swap eingerichtet')
+  })
+  it('includes dates in multi-day chart readings', () => {
+    expect(chartTime(sysEnd, '7d')).toContain('30.11.')
+    expect(chartTime(sysEnd, '1h')).not.toContain('30.11.')
+  })
+  it('renders host data and visible statistics without decorative gauges', () => {
+    const html = renderToStaticMarkup(createElement(SystemView, { load: { kind: 'ok', report: { ...systemReport, host: { cpuCores: 2, diskTotalBytes: 100e9, networkRxBytesPerSecond: 0 } } } }))
+    expect(html).toContain('CPU-Steal')
+    expect(html).toContain('bei 2 Kernen')
+    expect(html).toContain('100,0 GB')
+    expect(html).toContain('Empfang')
+    expect(html).toContain('0,00 MB/s')
+    expect(html).toContain('Mittel')
+    expect(html).toContain('Zeitraum')
+  })
+})
 
 describe('loadSystem', () => {
   it('returns the report on 200', async () => {

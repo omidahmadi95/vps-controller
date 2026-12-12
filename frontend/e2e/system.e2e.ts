@@ -8,6 +8,12 @@ const run = (n: number, v: (i: number) => number, endOffset = 0) =>
 
 const full = {
   checkedAt,
+  host: {
+    diskTotalBytes: 100e9, memoryTotalBytes: 8e9, swapTotalBytes: 2e9, cpuCores: 4,
+    uptimeSeconds: 172800, networkRxBytesPerSecond: 0, networkTxBytesPerSecond: null,
+    diskReadBytesPerSecond: 2e6, diskWriteBytesPerSecond: 1e6,
+    load5: 0.36, load15: 0.21, cpuIoWaitPercent: 1.2, inodesUsedPercent: 15,
+  },
   series: {
     diskFreeBytes: run(288, () => 12_300_000_000),
     memoryAvailableBytes: run(288, () => 2_100_000_000),
@@ -32,7 +38,7 @@ async function open(page: Page, system: { status: number; json: object }) {
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('503')) errors.push(m.text()) })
   await page.route('**/api/overview', (r) => r.fulfill({ json: { checkedAt, status: 'CALM', counts: { problem: 0, uncertain: 0, ok: 1, stopped: 0, paused: 0 }, incidents: [], sources: [], recentOutages: [] } }))
-  await page.route('**/api/system', (r) => r.fulfill(system))
+  await page.route('**/api/system*', (r) => r.fulfill(system))
   await page.goto('/')
   await nav(page, 'System').click()
   return errors
@@ -48,6 +54,9 @@ test('System: sechs Werte, eine 24-h-Kurve mit offener Lücke, Wechsel per Tasta
   const errors = await open(page, { status: 200, json: full })
   await expect(page.getByRole('button', { name: /Disk frei \(\/\).*12,3 GB/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /Last \(1 min\).*0,42/ })).toBeVisible()
+  await expect(page.locator('.metric', { hasText: 'Disk frei' })).toContainText('von 100,0 GB · 87,7 % belegt')
+  await expect(page.locator('.sys-host dl > div', { hasText: 'Empfang' })).toContainText('0,00 MB/s')
+  await expect(page.locator('.sys-host dl > div', { hasText: 'Versand' })).toContainText('—')
   // the canvas carries no text, so the caption is the reading for a screen reader
   await expect(page.locator('.plot figcaption')).toHaveText(/^CPU belegt, letzte 24 Stunden/)
   await expect(page.locator('.plot canvas').first()).toBeVisible()
@@ -99,14 +108,13 @@ test('System: ohne Zeigen steht der letzte Messwert da, nicht «keine Daten»', 
 
 test('System: die sechs Werte haben Innenabstand und Trennlinien', async ({ page }) => {
   const errors = await open(page, { status: 200, json: full })
-  // wait for the loaded state: the skeleton also renders .figs and is replaced right after
   await expect(page.locator('.metric').first()).toBeVisible()
   // 0px was the bug: the readings sat flush against the card edge. 16 wide, 12 compact on a phone.
   const pad = parseFloat(await page.locator('.metric').first().evaluate((el) => getComputedStyle(el).paddingLeft))
   expect(pad).toBeGreaterThanOrEqual(12)
   // The separators are the 1px grid gaps, which stay correct for any number of columns and rows — the
   // border-left rules they replaced only ever worked for one row of four.
-  const figs = await page.locator('.figs').evaluate((el) => {
+  const figs = await page.locator('.sys-readings').evaluate((el) => {
     const css = getComputedStyle(el)
     return { gap: css.gap || css.columnGap, background: css.backgroundColor }
   })
@@ -119,7 +127,7 @@ test('System: Swap und Steal stehen als Prozent da, nicht als Gigabyte', async (
   const errors = await open(page, { status: 200, json: full })
   // metricText scaled everything that is not CPU or load by 1e9, which would print these two as "0,0 GB".
   const swap = page.locator('.metric', { hasText: 'Swap belegt' })
-  const steal = page.locator('.metric', { hasText: 'CPU gestohlen' })
+  const steal = page.locator('.metric', { hasText: 'CPU-Steal' })
   await expect(swap).toContainText('68,5 %')
   await expect(steal).toContainText('7,7 %')
   expect(errors).toEqual([])
@@ -133,13 +141,11 @@ test('System: ein Tippen liest den Wert ab, wo es keinen Zeiger gibt', async ({ 
   await expect(canvas).toBeVisible()
   const time = () => page.locator('.plot .u-legend .u-value').first().innerText()
   const before = await time()
-  const box = (await canvas.boundingBox())!
-  // One frame can still be lost to uPlot's own touchend clean-up, so tap a few times. A handler that never
-  // fires — the original bug — fails anyway; the legend only ever changes if a tap is actually read.
-  await expect(async () => {
-    await page.touchscreen.tap(box.x + box.width * 0.3, box.y + box.height * 0.5)
-    expect(await time()).not.toBe(before)
-  }).toPass({ timeout: 8000 })
+  // A phone may need to scroll past the readings before the chart is tappable.
+  const over = page.locator('.plot .u-over')
+  await over.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await over.tap()
+  await expect.poll(time).not.toBe(before)
   expect(errors).toEqual([])
 })
 
@@ -157,7 +163,7 @@ test('System: Zeigen liest den Wert an dieser Stelle ab', async ({ page }) => {
 
 test('System: veraltete und leere Reihen sind Unbekannt', async ({ page }) => {
   const errors = await open(page, { status: 200, json: { checkedAt, series: { ...full.series, load1: run(20, () => 9.99, 3600), cpuPercent: [] } } })
-  await expect(page.getByText('Unbekannt')).toHaveCount(2)
+  await expect(page.locator('.metric').getByText('Unbekannt', { exact: true })).toHaveCount(2)
   await expect(page.getByText('9,99')).toHaveCount(0)
   await expect(page.getByText('Keine Messwerte in den letzten 24 Stunden')).toBeVisible()
   expect(await noHorizontalOverflow(page)).toBe(true)
@@ -171,6 +177,45 @@ test('System: Quelle weg ist ein Alarm, keine Zahlen', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('System: ein Zeitraum für alle Metriken, späte Antworten überschreiben ihn nicht', async ({ page }) => {
+  await open(page, { status: 200, json: full })
+  await expect(page.locator('.metric').first()).toBeVisible()
+  let release: () => void = () => {}
+  const waiting = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/system?range=1h', async (route) => {
+    await waiting
+    await route.fulfill({ json: { ...full, series: { ...full.series, cpuPercent: run(10, () => 99) } } })
+  })
+  await page.route('**/api/system?range=7d', (route) => route.fulfill({ json: full }))
+  const firstRequest = page.waitForRequest('**/api/system?range=1h')
+  await page.getByRole('button', { name: '1 h', exact: true }).click()
+  await firstRequest
+  await page.getByRole('button', { name: '7 Tage', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'CPU belegt · 7 Tage' })).toBeVisible()
+  const lateResponse = page.waitForResponse('**/api/system?range=1h')
+  release()
+  await lateResponse
+  await expect(page.locator('.metric', { hasText: 'CPU belegt' })).toContainText('14,0 %')
+  await expect(page.getByRole('button', { name: '7 Tage', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: /RAM verfügbar/ }).click()
+  await expect(page.getByRole('heading', { name: 'RAM verfügbar · 7 Tage' })).toBeVisible()
+  await expect(page.locator('.plot figcaption')).toContainText('letzte 7 Tage')
+  await expect(page.locator('.sys-stats')).toContainText('Mittel')
+  const controls = await page.locator('.sys-ranges button, .sys-readings button').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))
+  expect(controls.every((height) => height >= 44)).toBe(true)
+  expect(await noHorizontalOverflow(page)).toBe(true)
+})
+
+test('System: aktiver Zeitraum wird nach 30 Sekunden erneut geladen', async ({ page }) => {
+  await page.clock.install()
+  await open(page, { status: 200, json: full })
+  await page.getByRole('button', { name: '6 h', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'CPU belegt · 6 h' })).toBeVisible()
+  const refresh = page.waitForRequest('**/api/system?range=6h')
+  await page.clock.fastForward(30_000)
+  await refresh
+})
+
 test('Stacks: ein Container-Name ergibt einen Stack, der schlechteste Zustand öffnet ihn', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
@@ -180,7 +225,7 @@ test('Stacks: ein Container-Name ergibt einen Stack, der schlechteste Zustand ö
   await page.goto('/')
   await nav(page, 'Stacks').click()
   // the Compose label keeps one project together: 3 containers in 2 stacks, not 3
-  await expect(page.getByText('3 Container · 2 Stacks')).toBeVisible()
+  await expect(page.getByText('2 von 2 Stacks · 3 Container insgesamt')).toBeVisible()
   const bad = page.locator('details.stack', { hasText: 'billing' }).first()
   await expect(bad).toHaveJSProperty('open', true)
   await expect(page.getByText('Hart beendet per SIGKILL (Exit 137)')).toBeVisible()
