@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import { daysUntilFull, loadFilesystems, metricReference, metricStats, chartTime, ageText, bucketClass, byDay, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
+import { daysUntilFull, loadFilesystems, steadyTrend, metricReference, metricStats, chartTime, ageText, bucketClass, byDay, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
 import { Readout } from './state'
 import { ChecksView } from './ChecksView'
 import { ContainersView } from './ContainersView'
@@ -499,6 +499,14 @@ describe('filesystems', () => {
     const bad = { ...ok, filesystems: [{ ...ok.filesystems[0], sizeBytes: 'viel' }] }
     expect((await loadFilesystems(respond(200, bad))).kind).toBe('unreachable')
     expect((await loadFilesystems(respond(503, { detail: 'weg' })))).toMatchObject({ kind: 'unreachable', detail: 'weg' })
+  })
+
+  it('calls a slope a trend only when it explains the swing', () => {
+    // the real host: -84 MB/day while free space stepped between 9 and 17 GB
+    expect(steadyTrend(-84e6, 7.5e9)).toBe(false)
+    expect(steadyTrend(-1e9, 7e9)).toBe(true)
+    expect(steadyTrend(0, 0)).toBe(true)
+    expect(steadyTrend(-1e9, null)).toBe(false)
   })
 
   it('forecasts only a shrinking volume', () => {

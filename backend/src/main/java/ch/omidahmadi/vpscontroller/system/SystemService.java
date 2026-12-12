@@ -28,9 +28,13 @@ public class SystemService {
     public record SystemReport(Instant checkedAt, Series series, Host host) {
     }
 
-    /** One mounted volume. {@code availBytesPerDay} is the 7-day trend of free space; negative means it fills. */
+    /**
+     * One mounted volume. {@code availBytesPerDay} is the 7-day trend of free space (negative = it fills);
+     * {@code availSwingBytes} is how far free space moved in those 7 days, so a client can tell a steady slope
+     * from steps (cleanups, image loads) that a straight line only pretends to explain.
+     */
     public record Filesystem(String mountpoint, Double sizeBytes, Double availBytes, Double inodesUsedPercent,
-                             Double availBytesPerDay) {
+                             Double availBytesPerDay, Double availSwingBytes) {
     }
 
     public record FilesystemReport(Instant checkedAt, List<Filesystem> filesystems) {
@@ -77,7 +81,8 @@ public class SystemService {
             volume("size", "node_filesystem_size_bytes" + VOLUMES),
             volume("avail", "node_filesystem_avail_bytes" + VOLUMES),
             volume("inodes", "100 * (1 - node_filesystem_files_free" + VOLUMES + " / node_filesystem_files" + VOLUMES + ")"),
-            volume("trend", "86400 * deriv(node_filesystem_avail_bytes" + VOLUMES + "[7d])"));
+            volume("trend", "86400 * deriv(node_filesystem_avail_bytes" + VOLUMES + "[7d])"),
+            volume("swing", "max_over_time(node_filesystem_avail_bytes" + VOLUMES + "[7d]) - min_over_time(node_filesystem_avail_bytes" + VOLUMES + "[7d])"));
 
     private static String volume(String name, String query) {
         return "label_replace((" + query + ")" + FRESH + ", \"host_field\", \"" + name + "|$1\", \"mountpoint\", \"(.+)\")";
@@ -132,7 +137,8 @@ public class SystemService {
         Map<String, Double> v = client.querySnapshot(FILESYSTEMS, Instant.ofEpochSecond(now.getEpochSecond()));
         // A volume exists only with a known size; a lone trend or inode figure without it is not a volume.
         List<Filesystem> list = v.keySet().stream().filter(k -> k.startsWith("size|")).map(k -> k.substring(5)).sorted()
-                .map(m -> new Filesystem(m, v.get("size|" + m), v.get("avail|" + m), v.get("inodes|" + m), v.get("trend|" + m)))
+                .map(m -> new Filesystem(m, v.get("size|" + m), v.get("avail|" + m), v.get("inodes|" + m), v.get("trend|" + m),
+                        v.get("swing|" + m)))
                 .toList();
         return new FilesystemReport(now, list);
     }

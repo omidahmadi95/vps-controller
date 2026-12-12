@@ -59,7 +59,16 @@ const finiteOrNull = (v: unknown) => v === null || (typeof v === 'number' && Num
 export const loadFilesystems = (fetchFn: typeof fetch = fetch): Promise<Load<FilesystemReport>> =>
   loadReport<FilesystemReport>('/api/filesystems', (b) => typeof b.checkedAt === 'string' && Array.isArray(b.filesystems)
     && b.filesystems.every((f) => !!f && typeof f.mountpoint === 'string'
-      && ['sizeBytes', 'availBytes', 'inodesUsedPercent', 'availBytesPerDay'].every((k) => finiteOrNull(f[k]))), fetchFn)
+      && ['sizeBytes', 'availBytes', 'inodesUsedPercent', 'availBytesPerDay'].every((k) => finiteOrNull(f[k]))
+      && (f.availSwingBytes === undefined || finiteOrNull(f.availSwingBytes))), fetchFn)
+
+/**
+ * A 7-day slope is a forecast only when it explains the movement: if free space swung far more than the line
+ * moved (cleanups, image loads), the series is steps, and a date derived from it would be invented.
+ */
+export function steadyTrend(perDay: number | null, swing: number | null | undefined): boolean {
+  return perDay != null && swing != null && Math.abs(perDay) * 7 >= swing / 2
+}
 
 /** Days until a volume is full at the 7-day trend; null when it is not filling or the trend is unknown. */
 export function daysUntilFull(availBytes: number | null, perDay: number | null): number | null {

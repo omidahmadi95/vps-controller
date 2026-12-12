@@ -236,8 +236,9 @@ test('Laufwerke: belegt von gesamt, Prognose nur bei schrumpfendem Platz, unbeka
   const errors = await open(page, { status: 200, json: full })
   await expect(page.getByRole('link', { name: 'Hostinger' })).toHaveAttribute('href', 'https://panel.example.org/vps')
   await page.route('**/api/filesystems', (r) => r.fulfill({ json: { checkedAt, filesystems: [
-    { mountpoint: '/', sizeBytes: 100e9, availBytes: 10e9, inodesUsedPercent: 15, availBytesPerDay: -1e9 },
-    { mountpoint: '/boot', sizeBytes: 1e9, availBytes: 0.7e9, inodesUsedPercent: null, availBytesPerDay: 2e6 },
+    { mountpoint: '/', sizeBytes: 100e9, availBytes: 10e9, inodesUsedPercent: 15, availBytesPerDay: -1e9, availSwingBytes: 7e9 },
+    { mountpoint: '/boot', sizeBytes: 1e9, availBytes: 0.7e9, inodesUsedPercent: null, availBytesPerDay: 2e6, availSwingBytes: 0 },
+    { mountpoint: '/var', sizeBytes: 50e9, availBytes: 20e9, inodesUsedPercent: null, availBytesPerDay: -1e8, availSwingBytes: 8e9 },
     { mountpoint: '/data', sizeBytes: 50e9, availBytes: null, inodesUsedPercent: null, availBytesPerDay: null },
   ] } }))
   await nav(page, 'Laufwerke').click()
@@ -246,6 +247,7 @@ test('Laufwerke: belegt von gesamt, Prognose nur bei schrumpfendem Platz, unbeka
   await expect(row('/')).toContainText('90,0 GB von 100,0 GB')
   await expect(row('/')).toContainText('10,0 GB frei · voll in ~10 Tagen')
   await expect(row('/')).toContainText('Inodes 15,0 % belegt')
+  await expect(row('/var')).toContainText('kein stetiger Trend')
   await expect(row('/boot')).toContainText('300 MB von 1,0 GB')
   await expect(row('/boot')).toContainText('kein Zuwachs')
   await expect(row('/data')).toContainText('—')

@@ -146,6 +146,7 @@ export interface Filesystem {
   availBytes: number | null
   inodesUsedPercent: number | null
   availBytesPerDay: number | null
+  availSwingBytes?: number | null
 }
 
 export interface FilesystemReport {

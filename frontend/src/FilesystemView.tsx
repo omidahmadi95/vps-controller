@@ -1,13 +1,14 @@
 import type { FilesystemReport, Load } from './types'
-import { daysUntilFull, metricText, pct, sinceText } from './load'
+import { daysUntilFull, metricText, pct, sinceText, steadyTrend } from './load'
 import { Alert } from './state'
 import './system.css'
 
 // Boot partitions are a few hundred MB: in GB they would read "0,0 GB von 0,1 GB".
 const gb = (v: number) => (v < 1e9 ? `${Math.round(v / 1e6)} MB` : metricText('diskFreeBytes', v))
 
-function forecast(avail: number | null, perDay: number | null): string {
+function forecast(avail: number | null, perDay: number | null, swing: number | null | undefined): string {
   if (perDay == null) return ''
+  if (!steadyTrend(perDay, swing)) return 'kein stetiger Trend (7 Tage)'
   const days = daysUntilFull(avail, perDay)
   if (days == null) return 'kein Zuwachs (7 Tage)'
   if (days < 1) return 'voll in < 1 Tag'
@@ -36,7 +37,7 @@ export function FilesystemView({ load }: { load: Load<FilesystemReport> }) {
                         {f.inodesUsedPercent != null && <span className="cap-free">Inodes {pct(f.inodesUsedPercent)} belegt</span>}</dt>
                       <dd>
                         <span>{used == null || f.sizeBytes == null ? <span aria-label="Nicht verfügbar">—</span> : `${gb(used)} von ${gb(f.sizeBytes)}`}</span>
-                        <span className="cap-free">{[f.availBytes != null ? `${gb(f.availBytes)} frei` : '', forecast(f.availBytes, f.availBytesPerDay)].filter(Boolean).join(' · ')}</span>
+                        <span className="cap-free">{[f.availBytes != null ? `${gb(f.availBytes)} frei` : '', forecast(f.availBytes, f.availBytesPerDay, f.availSwingBytes)].filter(Boolean).join(' · ')}</span>
                         <span className="cap-bar" aria-hidden="true"><i style={{ width: `${share ?? 0}%` }} /></span>
                       </dd>
                     </div>
