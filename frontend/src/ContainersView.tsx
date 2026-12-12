@@ -37,12 +37,17 @@ export function ContainersView({ load }: { load: Load<ContainerReport> }) {
         <label className="search-field">Stacks suchen
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Stack oder Container" />
         </label>
-        <label>Stack-Zustand filtern
-          <select value={state} onChange={(e) => setState(e.target.value)}>
-            <option value="all">Alle Zustände</option><option value="attention">Gestört oder unklar</option>
-            <option value="ok">Läuft</option><option value="muted">Gestoppt</option>
-          </select>
-        </label>
+        {/* The comp shows state as segmented tabs with their counts, not as a dropdown: one tap on a phone. */}
+        <div className="segmented" role="group" aria-label="Stack-Zustand filtern">
+          {([['all', 'Alle'], ['attention', 'Auffällig'], ['ok', 'Läuft'], ['muted', 'Gestoppt']] as const).map(([value, label]) => (
+            <button type="button" key={value} aria-pressed={state === value}
+              aria-label={value === 'attention' ? 'Gestört oder unklar' : undefined}
+              onClick={() => setState(value)}>
+              {label}<span className="n">{value === 'all' ? groups.length
+                : groups.filter(({ items }) => value === 'attention' ? ['bad', 'warn'].includes(summary(items).tone) : summary(items).tone === value).length}</span>
+            </button>
+          ))}
+        </div>
         {(query !== '' || state !== 'all') && <button type="button" className="btn" onClick={() => { setQuery(''); setState('all') }}>Filter zurücksetzen</button>}
       </div>
       <p className="result-count" role="status" aria-label="Suchergebnis">{visible.length === 0 ? 'Keine Stacks gefunden' : `${visible.length} von ${groups.length} Stacks · ${containers.length} Container insgesamt`}</p>

@@ -51,7 +51,7 @@ test('Stacks: Suche über Stack und Container, Zustand, kein Treffer und Reset',
   await expect(page.locator('.stack summary')).toContainText('1 gestört')
   await page.getByLabel('Stacks suchen').fill('archive')
   await expect(page.locator('.stack summary')).toContainText('archive')
-  await page.getByLabel('Stack-Zustand filtern').selectOption('attention')
+  await page.getByRole('button', { name: 'Gestört oder unklar' }).click()
   await expect(page.getByRole('status', { name: 'Suchergebnis' })).toContainText('Keine Stacks gefunden')
   await page.getByRole('button', { name: 'Filter zurücksetzen' }).click()
   await expect(page.locator('.stack')).toHaveCount(2)
