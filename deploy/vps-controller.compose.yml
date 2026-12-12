@@ -20,6 +20,10 @@ services:
       # Read-only Docker state (V1) through the socket proxy, over the shared proxy network.
       VPS_DOCKER_URL: http://docker-socket-proxy:2375
       VPS_CHECKS_FILE: /checks.yml
+      # Optional Phase 3: host inventory (read-only mount below) and the alert rule's expectation series.
+      VPS_INVENTORY_FILE: ${VPS_INVENTORY_FILE:-}
+      VPS_DRIFT_RULE_ACTIVE: ${VPS_DRIFT_RULE_ACTIVE:-}
+      VPS_DRIFT_RULE_PAUSED: ${VPS_DRIFT_RULE_PAUSED:-}
       # Optional Prometheus HTTP API for the System tab; empty = the tab answers 503, nothing else changes.
       PROMETHEUS_URL: ${PROMETHEUS_URL:-}
       HEARTBEAT_URL: ${HEARTBEAT_URL:-}
@@ -27,6 +31,8 @@ services:
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     volumes:
       - ./checks.yml:/checks.yml:ro
+      # Mount the single file, read-only; the generator must rewrite it in place (no rename), or the mount keeps the old inode.
+      # - /srv/example/INVENTORY.yaml:/inventory.yaml:ro
     ports:
       - "127.0.0.1:18090:8080"
     mem_limit: 384m

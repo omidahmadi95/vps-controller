@@ -142,6 +142,25 @@ docker build --platform linux/amd64 -f backend/Dockerfile \
   -t vps-controller:<commit> .
 ```
 
+## Expected versus actual (`GET /api/drift`)
+
+Three sources per agent container, compared in `drift/DriftRules` (pure Java, table-tested):
+
+- **Inventory** (intent): a YAML file mounted read-only (`VPS_INVENTORY_FILE`). Only `metadata.generated` and
+  `agents.<key>.{name, enabled, container}` are read; nothing else in the file is touched.
+- **Alert rule** (optional): two Prometheus series whose `name` label lists the containers the rule expects
+  active or paused (`VPS_DRIFT_RULE_ACTIVE`, `VPS_DRIFT_RULE_PAUSED`). Unreadable means "unknown", never a finding.
+- **Docker**: the read-only container list. Unreachable fails the whole answer with 503, because without it every
+  expected container would read as missing.
+
+| Finding | Meaning |
+|---|---|
+| Soll laufen, läuft nicht | enabled in the inventory, stopped or absent |
+| Pausiert, läuft aber | disabled in the inventory, running |
+| Alarmregel weicht ab | rule and inventory disagree — an outage would stay silent, or a pause would alarm |
+| Alarmregel veraltet | the rule expects a container that exists nowhere |
+| Nicht im Inventar | the rule knows a container the inventory does not |
+
 ## Deploy artefacts (in the repo, not deployed by it)
 
 - `backend/Dockerfile` – multi-stage, builds the React UI and Spring API together for `linux/amd64`, runs as a

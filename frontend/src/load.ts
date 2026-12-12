@@ -1,4 +1,4 @@
-import type { CheckHistory, FilesystemReport, ChecksReport, ContainerReport, ContainerView, HistoryBucket, HostSnapshot, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemRange, SystemReport } from './types'
+import type { CheckHistory, DriftReport, FilesystemReport, ChecksReport, ContainerReport, ContainerView, HistoryBucket, HostSnapshot, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemRange, SystemReport } from './types'
 
 /** Any answer that is not the expected report counts as unreachable — never a silent empty list. */
 async function loadReport<T>(
@@ -69,6 +69,14 @@ export const loadFilesystems = (fetchFn: typeof fetch = fetch): Promise<Load<Fil
 export function steadyTrend(perDay: number | null, swing: number | null | undefined): boolean {
   return perDay != null && swing != null && Math.abs(perDay) * 7 >= swing / 2
 }
+
+const VERDICTS = ['MISSING', 'UNEXPECTED', 'RULE_MISMATCH', 'STALE_RULE', 'ONLY_IN_RULE', 'OK']
+
+export const loadDrift = (fetchFn: typeof fetch = fetch): Promise<Load<DriftReport>> =>
+  loadReport<DriftReport>('/api/drift', (b) => typeof b.checkedAt === 'string' && Array.isArray(b.items)
+    && ['OK', 'UNAVAILABLE', 'NOT_CONFIGURED'].includes(b.ruleSource as string)
+    && b.items.every((i) => !!i && typeof i.container === 'string' && typeof i.label === 'string'
+      && typeof i.stateLabel === 'string' && VERDICTS.includes(i.verdict)), fetchFn)
 
 /** Days until a volume is full at the 7-day trend; null when it is not filling or the trend is unknown. */
 export function daysUntilFull(availBytes: number | null, perDay: number | null): number | null {

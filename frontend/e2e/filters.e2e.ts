@@ -11,6 +11,12 @@ const containers = [
   { name: 'sample-web-1', stack: 'sample', image: 'example/web:1', state: 'RUNNING', label: 'Läuft', detail: 'Up 2 hours' },
   { name: 'archive-job-1', stack: 'archive', image: 'example/job:1', state: 'STOPPED', label: 'Gestoppt', detail: 'Exited (0)' },
 ]
+// Synthetic: one enabled agent down, one retired container still in the alert rule, one in agreement.
+const drift = { checkedAt, inventoryGeneratedAt: '2026-11-28T06:00:00Z', ruleSource: 'OK', items: [
+  { container: 'agent-billing', agent: 'billing', agentName: 'Billing Bot', inventory: 'ACTIVE', rule: 'ACTIVE', state: 'STOPPED', stateLabel: 'Gestoppt', verdict: 'MISSING', label: 'Soll laufen, läuft nicht' },
+  { container: 'agent-retired', agent: null, agentName: null, inventory: 'NONE', rule: 'ACTIVE', state: null, stateLabel: 'Nicht vorhanden', verdict: 'STALE_RULE', label: 'Alarmregel veraltet' },
+  { container: 'agent-web', agent: 'web', agentName: 'Web Bot', inventory: 'ACTIVE', rule: 'ACTIVE', state: 'RUNNING', stateLabel: 'Läuft', verdict: 'OK', label: 'Stimmt' },
+] }
 const nav = (page: Page, name: string) => page.locator('.nav button, .tabbar button', { hasText: name }).filter({ visible: true })
 
 async function open(page: Page, view: string) {
@@ -18,6 +24,7 @@ async function open(page: Page, view: string) {
   await page.route('**/api/checks', (r) => r.fulfill({ json: { checkedAt, checks } }))
   await page.route('**/api/checks/*/history*', (r) => r.fulfill({ json: { checkId: 0, from: checkedAt, to: checkedAt, buckets: [] } }))
   await page.route('**/api/containers', (r) => r.fulfill({ json: { checkedAt, containers } }))
+  await page.route('**/api/drift', (r) => r.fulfill({ json: drift }))
   await page.goto('/')
   await nav(page, view).click()
 }
@@ -77,3 +84,27 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(small).toEqual([])
   })
 }
+test('Stacks: Soll gegen Ist zeigt Befunde offen, Übereinstimmung auf Klick', async ({ page }) => {
+  await open(page, 'Stacks')
+  const drift = page.locator('section.drift')
+  await expect(drift.getByRole('heading', { name: 'Soll gegen Ist' })).toBeVisible()
+  await expect(drift).toContainText('2 Befunde · 1 stimmen')
+  const open1 = drift.locator('.drift-table').first()
+  await expect(open1.locator('tbody tr')).toHaveCount(2)
+  await expect(open1.locator('tbody tr').first()).toContainText('Soll laufen, läuft nicht')
+  await expect(open1.locator('tbody tr').first()).toContainText('Billing Bot')
+  await expect(open1).toContainText('Alarmregel veraltet')
+  await expect(drift.getByText('Web Bot')).toBeHidden()
+  await drift.getByText('Alle 3 anzeigen').click()
+  await expect(drift.getByText('Web Bot')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('Stacks: ohne Inventar steht ein Hinweis, die Containerliste bleibt', async ({ page }) => {
+  await open(page, 'Stacks')
+  // registered later, so it wins over the healthy mock from open()
+  await page.route('**/api/drift', (r) => r.fulfill({ status: 503, json: { detail: 'Kein Inventar eingerichtet.', checkedAt } }))
+  await page.locator('button.btn[aria-busy]').click()
+  await expect(page.locator('section.drift [role=alert]')).toContainText('Kein Inventar eingerichtet.')
+  await expect(page.locator('.stack').first()).toBeVisible()
+})

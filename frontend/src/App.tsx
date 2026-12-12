@@ -5,8 +5,9 @@ import { ContainersView } from './ContainersView'
 import { OverviewView, Source } from './OverviewView'
 import { SystemView } from './SystemView'
 import { FilesystemView } from './FilesystemView'
-import { clock, loadChecks, loadContainers, loadFilesystems, loadHistory, loadOverview, loadSystem } from './load'
-import type { ChecksReport, ContainerReport, FilesystemReport, HistoryBucket, Load, OverviewReport, SystemRange, SystemReport } from './types'
+import { DriftView } from './DriftView'
+import { clock, loadChecks, loadContainers, loadDrift, loadFilesystems, loadHistory, loadOverview, loadSystem } from './load'
+import type { ChecksReport, ContainerReport, DriftReport, FilesystemReport, HistoryBucket, Load, OverviewReport, SystemRange, SystemReport } from './types'
 
 type Tab = 'schichtbuch' | 'dienste' | 'stacks' | 'system' | 'laufwerke'
 
@@ -26,6 +27,7 @@ export default function App() {
   const [checks, setChecks] = useState<Load<ChecksReport>>({ kind: 'loading' })
   const [containers, setContainers] = useState<Load<ContainerReport>>({ kind: 'loading' })
   const [system, setSystem] = useState<Load<SystemReport>>({ kind: 'loading' })
+  const [drift, setDrift] = useState<Load<DriftReport>>({ kind: 'loading' })
   const [filesystems, setFilesystems] = useState<Load<FilesystemReport>>({ kind: 'loading' })
   const [systemRange, setSystemRange] = useState<SystemRange>('24h')
   const systemRequest = useRef(0)
@@ -56,8 +58,9 @@ export default function App() {
 
   const refreshContainers = useCallback(async () => {
     setBusy(true)
-    const next = await loadContainers()
+    const [next, nextDrift] = await Promise.all([loadContainers(), loadDrift()])
     setContainers(next)
+    setDrift(nextDrift)
     if (next.kind === 'ok') setLive(`Aktualisiert ${clock(next.report.checkedAt)}`)
     setBusy(false)
   }, [])
@@ -150,6 +153,7 @@ export default function App() {
           )
             : tab === 'stacks' ? (
               <>
+                <DriftView load={drift} />
                 <ContainersView load={containers} />
               </>
             ) : tab === 'laufwerke' ? <FilesystemView load={filesystems} /> : (

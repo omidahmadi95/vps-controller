@@ -154,6 +154,29 @@ export interface FilesystemReport {
   filesystems: Filesystem[]
 }
 
+export type Expectation = 'ACTIVE' | 'PAUSED' | 'NONE'
+export type DriftVerdict = 'MISSING' | 'UNEXPECTED' | 'RULE_MISMATCH' | 'STALE_RULE' | 'ONLY_IN_RULE' | 'OK'
+
+export interface DriftItem {
+  container: string
+  agent: string | null
+  agentName: string | null
+  inventory: Expectation
+  /** null = the alert rule could not be read; no rule finding is then made */
+  rule: Expectation | null
+  state: ContainerState | null
+  stateLabel: string
+  verdict: DriftVerdict
+  label: string
+}
+
+export interface DriftReport {
+  checkedAt: string
+  inventoryGeneratedAt: string | null
+  ruleSource: 'OK' | 'UNAVAILABLE' | 'NOT_CONFIGURED'
+  items: DriftItem[]
+}
+
 export interface SystemReport {
   checkedAt: string
   series: Record<MetricKey, MetricPoint[]>

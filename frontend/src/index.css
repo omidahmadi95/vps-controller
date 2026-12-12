@@ -350,6 +350,23 @@ tr.row-warn td { background: var(--warn-bg); }
 }
 
 /* Local inspection controls; filtering never changes source data or the shell counters. */
+/* Soll gegen Ist: findings open, agreeing rows one click away. */
+.drift { margin: 0 0 20px; }
+.drift-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
+.drift-h h2.sec { margin: 0; }
+.drift-agent { display: block; font-size: 12px; }
+.drift-all { margin-top: 8px; }
+.drift-all > summary { cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; color: var(--text-2); font-size: 13px; }
+.drift-all > summary:hover { color: var(--text); }
+@media (max-width: 640px) {
+  .drift-table table, .drift-table tbody { display: block; }
+  .drift-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .drift-table tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+  .drift-table tbody tr:first-child { border-top: 0; }
+  .drift-table td { border: 0; padding: 0; }
+  .drift-table td:nth-child(-n+2) { grid-column: 1 / -1; }
+  .drift-table [data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--text-2); }
+}
 /* Segmented state tabs: petrol marks the active one, counts stay mono and quiet. */
 .segmented { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface); }
 .segmented button { appearance: none; display: inline-flex; align-items: center; padding: 4px 12px; border: 1px solid transparent; border-radius: var(--r-ctl); background: transparent; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }

@@ -39,6 +39,7 @@ async function open(page: Page, system: { status: number; json: object }) {
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('503')) errors.push(m.text()) })
   await page.route('**/api/overview', (r) => r.fulfill({ json: { checkedAt, status: 'CALM', counts: { problem: 0, uncertain: 0, ok: 1, stopped: 0, paused: 0 }, incidents: [], sources: [], recentOutages: [] } }))
   await page.route('**/api/system*', (r) => r.fulfill(system))
+  await page.route('**/api/drift', (r) => r.fulfill({ json: { checkedAt, inventoryGeneratedAt: null, ruleSource: 'NOT_CONFIGURED', items: [] } }))
   await page.goto('/')
   await nav(page, 'System').click()
   return errors
@@ -222,6 +223,7 @@ test('Stacks: ein Container-Name ergibt einen Stack, der schlechteste Zustand ö
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   await page.route('**/api/overview', (r) => r.fulfill({ json: { checkedAt, status: 'CALM', counts: { problem: 0, uncertain: 0, ok: 1, stopped: 0, paused: 0 }, incidents: [], sources: [], recentOutages: [] } }))
   await page.route('**/api/containers', (r) => r.fulfill({ json: containers }))
+  await page.route('**/api/drift', (r) => r.fulfill({ json: { checkedAt, inventoryGeneratedAt: null, ruleSource: 'NOT_CONFIGURED', items: [] } }))
   await page.goto('/')
   await nav(page, 'Stacks').click()
   // the Compose label keeps one project together: 3 containers in 2 stacks, not 3
