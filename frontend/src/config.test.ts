@@ -16,8 +16,8 @@ describe('portainerContainerUrl', () => {
   })
 
   it('deep-links one container and survives a trailing slash', async () => {
-    const { portainerContainerUrl } = await load('https://portainer.example.org/')
-    expect(portainerContainerUrl('edge-proxy-1')).toBe('https://portainer.example.org/#!/containers/edge-proxy-1/logs')
+    const { portainerContainerUrl } = await load('https://portainer.example.org/#!/1/docker/')
+    expect(portainerContainerUrl('edge-proxy-1')).toBe('https://portainer.example.org/#!/1/docker/containers/edge-proxy-1/logs')
     expect(portainerContainerUrl('weird name')).toContain('weird%20name')
   })
 })

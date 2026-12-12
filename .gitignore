@@ -6,3 +6,4 @@ frontend/dist/
 
 # impeccable working files (design tooling, not project contract)
 .impeccable/
+deploy/release.env

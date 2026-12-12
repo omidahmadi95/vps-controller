@@ -129,7 +129,12 @@ The UI is compiled into the image, so these are **build-time** values (`--build-
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `VITE_PORTAINER_URL` | *(empty)* | base URL of a Portainer instance, e.g. `https://portainer.example.org`. Container incidents then offer a deep link to that container's logs. Unset means no link is rendered at all — a dead link is worse than none. |
+| `VITE_PORTAINER_URL` | *(empty)* | Portainer base including the environment, e.g. `https://portainer.example.org/#!/1/docker`. Container incidents then offer a deep link to that container's logs. Unset means no link is rendered at all — a dead link is worse than none. |
+| `VITE_HOSTINGER_URL` | *(empty)* | hosting panel of the VPS; the system view links to it. |
+
+`deploy/release.sh` does the whole release for the pushed, CI-green HEAD with these values from the
+git-ignored `deploy/release.env` (see `deploy/release.env.example`): local `linux/amd64` build, image over SSH,
+`deploy/swap.sh` on the host with acceptance and automatic rollback.
 
 ```bash
 docker build --platform linux/amd64 -f backend/Dockerfile \
