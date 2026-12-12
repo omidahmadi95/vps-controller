@@ -1,4 +1,4 @@
-import type { CheckHistory, ChecksReport, ContainerReport, ContainerView, HistoryBucket, HostSnapshot, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemRange, SystemReport } from './types'
+import type { CheckHistory, FilesystemReport, ChecksReport, ContainerReport, ContainerView, HistoryBucket, HostSnapshot, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemRange, SystemReport } from './types'
 
 /** Any answer that is not the expected report counts as unreachable — never a silent empty list. */
 async function loadReport<T>(
@@ -52,6 +52,18 @@ export const loadSystem = async (fetchFn: typeof fetch = fetch, range?: SystemRa
     result.report.series.cpuStealPercent ??= []
   }
   return result
+}
+
+const finiteOrNull = (v: unknown) => v === null || (typeof v === 'number' && Number.isFinite(v))
+
+export const loadFilesystems = (fetchFn: typeof fetch = fetch): Promise<Load<FilesystemReport>> =>
+  loadReport<FilesystemReport>('/api/filesystems', (b) => typeof b.checkedAt === 'string' && Array.isArray(b.filesystems)
+    && b.filesystems.every((f) => !!f && typeof f.mountpoint === 'string'
+      && ['sizeBytes', 'availBytes', 'inodesUsedPercent', 'availBytesPerDay'].every((k) => finiteOrNull(f[k]))), fetchFn)
+
+/** Days until a volume is full at the 7-day trend; null when it is not filling or the trend is unknown. */
+export function daysUntilFull(availBytes: number | null, perDay: number | null): number | null {
+  return availBytes == null || perDay == null || perDay >= 0 ? null : availBytes / -perDay
 }
 
 export function metricStats(points: MetricPoint[]) {

@@ -321,7 +321,7 @@ tr.row-warn td { background: var(--warn-bg); }
   td, th { padding: 8px 12px; }
   .stack > summary { grid-template-columns: 16px 1fr auto; }
   .tabbar {
-    display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line);
     background: var(--side);
   }

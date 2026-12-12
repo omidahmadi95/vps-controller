@@ -232,3 +232,22 @@ test('Stacks: ein Container-Name ergibt einen Stack, der schlechteste Zustand ö
   expect(await noHorizontalOverflow(page)).toBe(true)
   expect(errors).toEqual([])
 })
+test('Laufwerke: belegt von gesamt, Prognose nur bei schrumpfendem Platz, unbekannt bleibt leer', async ({ page }) => {
+  const errors = await open(page, { status: 200, json: full })
+  await expect(page.getByRole('link', { name: 'Hostinger' })).toHaveAttribute('href', 'https://panel.example.org/vps')
+  await page.route('**/api/filesystems', (r) => r.fulfill({ json: { checkedAt, filesystems: [
+    { mountpoint: '/', sizeBytes: 100e9, availBytes: 10e9, inodesUsedPercent: 15, availBytesPerDay: -1e9 },
+    { mountpoint: '/boot', sizeBytes: 1e9, availBytes: 0.7e9, inodesUsedPercent: null, availBytesPerDay: 2e6 },
+    { mountpoint: '/data', sizeBytes: 50e9, availBytes: null, inodesUsedPercent: null, availBytesPerDay: null },
+  ] } }))
+  await nav(page, 'Laufwerke').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Laufwerke' })).toBeVisible()
+  const row = (m: string) => page.locator('.fs-list > div').filter({ has: page.locator('.fs-mount', { hasText: new RegExp(`^${m}$`) }) })
+  await expect(row('/')).toContainText('90,0 GB von 100,0 GB')
+  await expect(row('/')).toContainText('10,0 GB frei · voll in ~10 Tagen')
+  await expect(row('/')).toContainText('Inodes 15,0 % belegt')
+  await expect(row('/boot')).toContainText('kein Zuwachs')
+  await expect(row('/data')).toContainText('—')
+  expect(await noHorizontalOverflow(page)).toBe(true)
+  expect(errors).toEqual([])
+})

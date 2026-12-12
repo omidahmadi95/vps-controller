@@ -35,6 +35,11 @@ public class SystemController {
         return service.system(range);
     }
 
+    @GetMapping("/filesystems")
+    public SystemService.FilesystemReport filesystems() {
+        return service.filesystems();
+    }
+
     /** 503 with a fixed text: the cause may name the internal Prometheus URL, so it goes to the log only. */
     @ExceptionHandler(MetricsUnavailableException.class)
     ProblemDetail unavailable(MetricsUnavailableException e) {

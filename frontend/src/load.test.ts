@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import { metricReference, metricStats, chartTime, ageText, bucketClass, byDay, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
+import { daysUntilFull, loadFilesystems, metricReference, metricStats, chartTime, ageText, bucketClass, byDay, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
 import { Readout } from './state'
 import { ChecksView } from './ChecksView'
 import { ContainersView } from './ContainersView'
@@ -490,5 +490,21 @@ describe('SystemView', () => {
     const html = renderToStaticMarkup(createElement(SystemView, { load: { kind: 'unreachable', detail: 'Metrikquelle nicht erreichbar', checkedAt: sysAt } }))
     expect(html).toContain('role="alert"')
     expect(html).not.toContain('GB')
+  })
+})
+describe('filesystems', () => {
+  it('accepts unknown fields as null and rejects non-numbers', async () => {
+    const ok = { checkedAt: '2026-01-01T00:00:00Z', filesystems: [{ mountpoint: '/', sizeBytes: 100, availBytes: null, inodesUsedPercent: 1, availBytesPerDay: -2 }] }
+    expect((await loadFilesystems(respond(200, ok))).kind).toBe('ok')
+    const bad = { ...ok, filesystems: [{ ...ok.filesystems[0], sizeBytes: 'viel' }] }
+    expect((await loadFilesystems(respond(200, bad))).kind).toBe('unreachable')
+    expect((await loadFilesystems(respond(503, { detail: 'weg' })))).toMatchObject({ kind: 'unreachable', detail: 'weg' })
+  })
+
+  it('forecasts only a shrinking volume', () => {
+    expect(daysUntilFull(100, -10)).toBe(10)
+    expect(daysUntilFull(100, 0)).toBeNull()
+    expect(daysUntilFull(100, 5)).toBeNull()
+    expect(daysUntilFull(null, -1)).toBeNull()
   })
 })

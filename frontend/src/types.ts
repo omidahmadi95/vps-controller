@@ -139,6 +139,20 @@ export interface HostSnapshot {
 /** [unix seconds, value]; missing samples stay gaps. */
 export type MetricPoint = [number, number]
 
+/** One mounted volume; {@code availBytesPerDay} < 0 means free space shrinks over the last 7 days. */
+export interface Filesystem {
+  mountpoint: string
+  sizeBytes: number | null
+  availBytes: number | null
+  inodesUsedPercent: number | null
+  availBytesPerDay: number | null
+}
+
+export interface FilesystemReport {
+  checkedAt: string
+  filesystems: Filesystem[]
+}
+
 export interface SystemReport {
   checkedAt: string
   series: Record<MetricKey, MetricPoint[]>

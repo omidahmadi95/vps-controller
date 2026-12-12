@@ -7,6 +7,9 @@
  */
 export const PORTAINER_URL: string | undefined = import.meta.env.VITE_PORTAINER_URL?.replace(/\/+$/, '') || undefined
 
+/** Hosting panel of the VPS (e.g. hPanel). Same rule: build-time only, unset means no link. */
+export const HOSTINGER_URL: string | undefined = import.meta.env.VITE_HOSTINGER_URL || undefined
+
 /** Deep link to one container's logs, or null when no Portainer is configured. */
 export const portainerContainerUrl = (name: string): string | null =>
   PORTAINER_URL ? `${PORTAINER_URL}/#!/containers/${encodeURIComponent(name)}/logs` : null

@@ -7,6 +7,7 @@ RUN npm ci
 COPY frontend/ ./
 # Compiled into the bundle, so it is a build argument: unset means container incidents render no Portainer link.
 ARG VITE_PORTAINER_URL=""
+ARG VITE_HOSTINGER_URL=""
 RUN npm run build
 
 FROM eclipse-temurin:25-jdk-alpine AS build

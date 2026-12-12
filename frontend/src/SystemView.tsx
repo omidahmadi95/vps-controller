@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { ExternalLink } from 'lucide-react'
+import { HOSTINGER_URL } from './config'
 import type { HostSnapshot, Load, MetricKey, SystemRange, SystemReport } from './types'
 import { PERCENT, RANGE_LABEL, duration, latest, metricReference, metricText, pct, sinceText } from './load'
 import { Alert } from './state'
@@ -59,6 +61,8 @@ export function SystemView({ load, range = '24h', onRangeChange }: {
     <div className="sys">
       <div className="sys-toolbar">
         <span className="sys-source">Prometheus{report ? ` · Abfrage ${sinceText(report.checkedAt, new Date(report.checkedAt))}` : ''}</span>
+        {HOSTINGER_URL && <a className="btn sys-panel" href={HOSTINGER_URL} target="_blank" rel="noreferrer">
+          <ExternalLink size={14} strokeWidth={1.6} aria-hidden="true" />Hostinger</a>}
         <div className="sys-ranges" role="group" aria-label="Zeitraum für alle Messwerte">
           {(Object.keys(RANGE_LABEL) as SystemRange[]).map((r) => (
             <button type="button" key={r} aria-pressed={range === r} onClick={() => onRangeChange?.(r)}>{RANGE_LABEL[r]}</button>

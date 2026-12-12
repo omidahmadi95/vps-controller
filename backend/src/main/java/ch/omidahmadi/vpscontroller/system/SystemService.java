@@ -28,6 +28,14 @@ public class SystemService {
     public record SystemReport(Instant checkedAt, Series series, Host host) {
     }
 
+    /** One mounted volume. {@code availBytesPerDay} is the 7-day trend of free space; negative means it fills. */
+    public record Filesystem(String mountpoint, Double sizeBytes, Double availBytes, Double inodesUsedPercent,
+                             Double availBytesPerDay) {
+    }
+
+    public record FilesystemReport(Instant checkedAt, List<Filesystem> filesystems) {
+    }
+
     private static final String FRESH = " and on (instance, job) (up == 1 and time() - timestamp(up) < 60)";
 
     static final String DISK = "node_filesystem_avail_bytes{mountpoint=\"/\",fstype!~\"tmpfs|overlay|rootfs\"}" + FRESH;
@@ -61,6 +69,19 @@ public class SystemService {
             field("load5", "node_load5"), field("load15", "node_load15"),
             field("cpuIoWaitPercent", "100 * avg by (instance, job) (rate(node_cpu_seconds_total{mode=\"iowait\"}[5m]))"),
             field("inodesUsedPercent", "100 * (1 - node_filesystem_files_free" + ROOT + " / node_filesystem_files" + ROOT + ")"));
+
+    private static final String VOLUMES = "{fstype!~\"tmpfs|overlay|rootfs|squashfs|nsfs|ramfs\"}";
+
+    // Same snapshot trick per volume: the field label carries "<field>|<mountpoint>".
+    static final String FILESYSTEMS = String.join(" or ",
+            volume("size", "node_filesystem_size_bytes" + VOLUMES),
+            volume("avail", "node_filesystem_avail_bytes" + VOLUMES),
+            volume("inodes", "100 * (1 - node_filesystem_files_free" + VOLUMES + " / node_filesystem_files" + VOLUMES + ")"),
+            volume("trend", "86400 * deriv(node_filesystem_avail_bytes" + VOLUMES + "[7d])"));
+
+    private static String volume(String name, String query) {
+        return "label_replace((" + query + ")" + FRESH + ", \"host_field\", \"" + name + "|$1\", \"mountpoint\", \"(.+)\")";
+    }
 
     private static String field(String name, String query) {
         return "label_replace((" + query + ")" + FRESH + ", \"host_field\", \"" + name + "\", \"__name__\", \".*\")";
@@ -104,6 +125,16 @@ public class SystemService {
                 h.get("networkTxBytesPerSecond"), h.get("diskReadBytesPerSecond"), h.get("diskWriteBytesPerSecond"),
                 h.get("load5"), h.get("load15"), h.get("cpuIoWaitPercent"), h.get("inodesUsedPercent"));
         return new SystemReport(now, series, host);
+    }
+
+    public FilesystemReport filesystems() {
+        Instant now = clock.instant();
+        Map<String, Double> v = client.querySnapshot(FILESYSTEMS, Instant.ofEpochSecond(now.getEpochSecond()));
+        // A volume exists only with a known size; a lone trend or inode figure without it is not a volume.
+        List<Filesystem> list = v.keySet().stream().filter(k -> k.startsWith("size|")).map(k -> k.substring(5)).sorted()
+                .map(m -> new Filesystem(m, v.get("size|" + m), v.get("avail|" + m), v.get("inodes|" + m), v.get("trend|" + m)))
+                .toList();
+        return new FilesystemReport(now, list);
     }
 
     /** A single-host view: no series or several (which host?) both mean "no data", never a guess. */

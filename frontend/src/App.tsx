@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen, Cpu, Globe, Layers, type LucideIcon } from 'lucide-react'
+import { BookOpen, Cpu, Globe, HardDrive, Layers, type LucideIcon } from 'lucide-react'
 import { ChecksView } from './ChecksView'
 import { ContainersView } from './ContainersView'
 import { OverviewView, Source } from './OverviewView'
 import { SystemView } from './SystemView'
-import { clock, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem } from './load'
-import type { ChecksReport, ContainerReport, HistoryBucket, Load, OverviewReport, SystemRange, SystemReport } from './types'
+import { FilesystemView } from './FilesystemView'
+import { clock, loadChecks, loadContainers, loadFilesystems, loadHistory, loadOverview, loadSystem } from './load'
+import type { ChecksReport, ContainerReport, FilesystemReport, HistoryBucket, Load, OverviewReport, SystemRange, SystemReport } from './types'
 
-type Tab = 'schichtbuch' | 'dienste' | 'stacks' | 'system'
+type Tab = 'schichtbuch' | 'dienste' | 'stacks' | 'system' | 'laufwerke'
 
-const TITLE: Record<Tab, string> = { schichtbuch: 'Schichtbuch', dienste: 'Dienste', stacks: 'Stacks', system: 'System' }
+const TITLE: Record<Tab, string> = { schichtbuch: 'Schichtbuch', dienste: 'Dienste', stacks: 'Stacks', system: 'System', laufwerke: 'Laufwerke' }
 
 const NAV: { tab: Tab; label: string; Icon: LucideIcon }[] = [
   { tab: 'schichtbuch', label: 'Schichtbuch', Icon: BookOpen },
   { tab: 'dienste', label: 'Dienste', Icon: Globe },
   { tab: 'stacks', label: 'Stacks', Icon: Layers },
   { tab: 'system', label: 'System', Icon: Cpu },
+  { tab: 'laufwerke', label: 'Laufwerke', Icon: HardDrive },
 ]
 
 export default function App() {
@@ -24,6 +26,7 @@ export default function App() {
   const [checks, setChecks] = useState<Load<ChecksReport>>({ kind: 'loading' })
   const [containers, setContainers] = useState<Load<ContainerReport>>({ kind: 'loading' })
   const [system, setSystem] = useState<Load<SystemReport>>({ kind: 'loading' })
+  const [filesystems, setFilesystems] = useState<Load<FilesystemReport>>({ kind: 'loading' })
   const [systemRange, setSystemRange] = useState<SystemRange>('24h')
   const systemRequest = useRef(0)
   const invalidateSystem = useCallback(() => { systemRequest.current++ }, [])
@@ -69,7 +72,15 @@ export default function App() {
     setBusy(false)
   }, [systemRange])
 
-  const refresh = { schichtbuch: refreshOverview, dienste: refreshChecks, stacks: refreshContainers, system: refreshSystem }[tab]
+  const refreshFilesystems = useCallback(async () => {
+    setBusy(true)
+    const next = await loadFilesystems()
+    setFilesystems(next)
+    if (next.kind === 'ok') setLive(`Aktualisiert ${clock(next.report.checkedAt)}`)
+    setBusy(false)
+  }, [])
+
+  const refresh = { laufwerke: refreshFilesystems, schichtbuch: refreshOverview, dienste: refreshChecks, stacks: refreshContainers, system: refreshSystem }[tab]
   useEffect(() => {
     void refresh()
     return invalidateSystem
@@ -80,9 +91,10 @@ export default function App() {
       if (tab === 'dienste') void refreshChecks()
       if (tab === 'system') void refreshSystem()
       if (tab === 'stacks') void refreshContainers()
+      if (tab === 'laufwerke') void refreshFilesystems()
     }, 30_000)
     return () => clearInterval(id)
-  }, [tab, refreshOverview, refreshChecks, refreshSystem, refreshContainers])
+  }, [tab, refreshOverview, refreshChecks, refreshSystem, refreshContainers, refreshFilesystems])
 
   // Nav counts read the same fixture as the view they lead to.
   const problem = overview.kind === 'ok' ? overview.report.counts.problem : null
@@ -140,7 +152,7 @@ export default function App() {
               <>
                 <ContainersView load={containers} />
               </>
-            ) : (
+            ) : tab === 'laufwerke' ? <FilesystemView load={filesystems} /> : (
               <>
                 <SystemView load={system} range={systemRange} onRangeChange={(range) => {
                   if (range === systemRange) return

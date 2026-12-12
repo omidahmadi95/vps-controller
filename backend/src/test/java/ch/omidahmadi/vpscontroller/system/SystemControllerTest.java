@@ -93,4 +93,13 @@ class SystemControllerTest {
                 .andExpect(content().string(not(containsString("10.0.0.9"))))
                 .andExpect(content().string(not(containsString("refused"))));
     }
+
+    @Test
+    void filesystemsShareTheSame503() throws Exception {
+        given(service.filesystems()).willThrow(new MetricsUnavailableException("http://10.0.0.9:9090 refused", null));
+
+        mvc.perform(get("/api/filesystems"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().string(not(containsString("10.0.0.9"))));
+    }
 }

@@ -62,6 +62,21 @@ class SystemServiceTest {
     }
 
     @Test
+    void groupsVolumesByMountpointAndDropsOnesWithoutSize() {
+        given(client.querySnapshot(eq(SystemService.FILESYSTEMS), eq(NOW))).willReturn(java.util.Map.of(
+                "size|/", 100.0, "avail|/", 10.0, "inodes|/", 5.0, "trend|/", -2.0,
+                "size|/boot", 1.0, "trend|/orphan", -1.0));
+
+        var report = service.filesystems();
+
+        assertThat(report.checkedAt()).isEqualTo(NOW);
+        assertThat(report.filesystems()).containsExactly(
+                new SystemService.Filesystem("/", 100.0, 10.0, 5.0, -2.0),
+                new SystemService.Filesystem("/boot", 1.0, null, null, null));
+        assertThat(SystemService.FILESYSTEMS).contains("up == 1").contains("[7d]");
+    }
+
+    @Test
     void mapsEveryHostFieldWithoutScaling() {
         String[] fields = {"diskTotalBytes", "memoryTotalBytes", "swapTotalBytes", "cpuCores", "uptimeSeconds",
                 "networkRxBytesPerSecond", "networkTxBytesPerSecond", "diskReadBytesPerSecond",
