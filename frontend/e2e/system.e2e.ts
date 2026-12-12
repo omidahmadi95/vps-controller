@@ -19,9 +19,9 @@ const full = {
 const containers = {
   checkedAt,
   containers: [
-    { name: 'api-1', image: 'app:1', state: 'DEGRADED', label: 'Gestört', detail: 'Hart beendet per SIGKILL (Exit 137)' },
-    { name: 'api-db-1', image: 'postgres:17-alpine', state: 'RUNNING', label: 'Läuft', detail: 'Health-Check ok' },
-    { name: 'web-1', image: 'nginx', state: 'RUNNING', label: 'Läuft', detail: 'Kein Health-Check definiert' },
+    { name: 'billing-api-1', image: 'app:1', state: 'DEGRADED', label: 'Gestört', detail: 'Hart beendet per SIGKILL (Exit 137)', stack: 'billing' },
+    { name: 'billing-db-1', image: 'postgres:17-alpine', state: 'RUNNING', label: 'Läuft', detail: 'Health-Check ok', stack: 'billing' },
+    { name: 'web-1', image: 'nginx', state: 'RUNNING', label: 'Läuft', detail: 'Kein Health-Check definiert', stack: 'web' },
   ],
 }
 
@@ -81,8 +81,9 @@ test('Stacks: ein Container-Name ergibt einen Stack, der schlechteste Zustand ö
   await page.route('**/api/containers', (r) => r.fulfill({ json: containers }))
   await page.goto('/')
   await nav(page, 'Stacks').click()
-  await expect(page.getByText('3 Container · 3 Stacks')).toBeVisible()
-  const bad = page.locator('details.stack', { hasText: 'api' }).first()
+  // the Compose label keeps one project together: 3 containers in 2 stacks, not 3
+  await expect(page.getByText('3 Container · 2 Stacks')).toBeVisible()
+  const bad = page.locator('details.stack', { hasText: 'billing' }).first()
   await expect(bad).toHaveJSProperty('open', true)
   await expect(page.getByText('Hart beendet per SIGKILL (Exit 137)')).toBeVisible()
   expect(await noHorizontalOverflow(page)).toBe(true)

@@ -24,7 +24,7 @@ class ContainerControllerTest {
     @Test
     void listsContainersWithGermanLabels() throws Exception {
         given(service.containers()).willReturn(List.of(
-                ContainerView.of("api", "app:1", ContainerState.DEGRADED, "Health-Check schlägt fehl")));
+                ContainerView.of("api", "app:1", ContainerState.DEGRADED, "Health-Check schlägt fehl", "billing")));
 
         mvc.perform(get("/api/containers"))
                 .andExpect(status().isOk())

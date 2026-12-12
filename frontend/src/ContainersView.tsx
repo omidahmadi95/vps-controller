@@ -55,7 +55,7 @@ export function ContainersView({ load }: { load: Load<ContainerReport> }) {
           </details>
         )
       })}
-      <p className="foot-note">Ein Stack ist die Compose-Gruppe, abgeleitet aus dem Container-Namen. Ein Agent zählt als ein Eintrag, auch wenn er aus Gateway und TLS-Sidecar besteht.</p>
+      <p className="foot-note">Ein Stack ist die Compose-Gruppe aus dem Docker-Label. Container ohne Label stehen unter «Ohne Stack».</p>
     </>
   )
 }

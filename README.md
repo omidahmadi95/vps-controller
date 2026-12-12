@@ -75,8 +75,11 @@ React (Vite, TS) ──/api──▶ Spring Boot 4 (Java 25) ──HTTP GET─�
 ```json
 { "checkedAt": "2026-11-22T20:00:00Z",
   "containers": [ { "name": "api", "image": "app:1", "state": "DEGRADED", "label": "Gestört",
-                    "detail": "Health-Check schlägt fehl" } ] }
+                    "detail": "Health-Check schlägt fehl", "stack": "billing" } ] }
 ```
+
+`stack` is the Compose project read from the container's `com.docker.compose.project` label, or `null` for a
+container started by hand. The UI groups by it; the name is never parsed into a project.
 
 Source unreachable → `503 application/problem+json`:
 `{ "title": "Nicht erreichbar", "status": 503, "detail": "…", "state": "UNREACHABLE", "checkedAt": "…" }`

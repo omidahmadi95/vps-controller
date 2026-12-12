@@ -191,6 +191,7 @@ main { min-width: 0; padding: 24px 32px 64px; }
 .quiet .ev-t { font-size: 13px; color: var(--text-3); }
 .quiet .ev-t .mono { color: var(--text-2); }
 .day { margin: 20px 0 8px; }
+h2.sec { margin: 28px 0 4px; font-size: 13px; font-weight: 500; color: var(--text-3); }
 .day .ev-t { font-size: 12px; font-weight: 500; color: var(--text-3); }
 
 /* Lage: only what is not fine, plus host pressure */
@@ -248,7 +249,7 @@ tr.row-warn td { background: var(--warn-bg); }
 .stack > summary b { font-weight: 500; }
 .stack .fold { display: flex; gap: 8px; align-items: center; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--text-2); }
 
-.sys { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.sys { display: grid; gap: 16px; align-items: start; }
 .sys-main { padding: 16px; }
 .figs { display: grid; grid-template-columns: repeat(4, 1fr); margin: -16px -16px 16px; border-bottom: 1px solid var(--line); }
 .figs > div { padding: 16px; }
@@ -279,7 +280,6 @@ tr.row-warn td { background: var(--warn-bg); }
 
 @media (max-width: 1180px) {
   .shift { grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; }
-  .sys { grid-template-columns: 1fr; }
 }
 @media (max-width: 900px) {
   .app { grid-template-columns: 1fr; background: var(--bg); }

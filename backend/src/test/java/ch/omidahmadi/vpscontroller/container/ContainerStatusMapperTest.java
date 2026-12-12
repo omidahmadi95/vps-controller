@@ -3,6 +3,7 @@ package ch.omidahmadi.vpscontroller.container;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -33,7 +34,7 @@ class ContainerStatusMapperTest {
             RUNNING    | Up 1 hour (healthy)            | RUNNING
             """)
     void mapsDockerStateToOneUnambiguousState(String state, String status, ContainerState expected) {
-        ContainerView view = mapper.map(new DockerContainer("abc", List.of("/web"), "nginx", state, status));
+        ContainerView view = mapper.map(new DockerContainer("abc", List.of("/web"), "nginx", state, status, null));
 
         assertThat(view.state()).isEqualTo(expected);
         assertThat(view.label()).isEqualTo(expected.label());
@@ -42,7 +43,7 @@ class ContainerStatusMapperTest {
     @Test
     void onlyAProvenRunningContainerIsRunning() {
         for (String status : new String[] {"Up 1 hour (unhealthy)", "Up 1 s (health: starting)"}) {
-            assertThat(mapper.map(new DockerContainer("x", List.of("/a"), "img", "running", status)).state())
+            assertThat(mapper.map(new DockerContainer("x", List.of("/a"), "img", "running", status, null)).state())
                     .isNotEqualTo(ContainerState.RUNNING);
         }
     }
@@ -52,5 +53,24 @@ class ContainerStatusMapperTest {
         assertThat(ContainerStatusMapper.displayName(List.of("/caddy"), "x")).isEqualTo("caddy");
         assertThat(ContainerStatusMapper.displayName(List.of(), "0123456789abcdef")).isEqualTo("0123456789ab");
         assertThat(ContainerStatusMapper.displayName(null, null)).isEqualTo("?");
+    }
+
+    @Test
+    void readsTheComposeProjectFromTheLabel() {
+        var c = new DockerContainer("1", List.of("/honcho-api-1"), "img", "running", "Up 1 day",
+                Map.of("com.docker.compose.project", "honcho", "com.docker.compose.service", "api"));
+        assertThat(mapper.map(c).stack()).isEqualTo("honcho");
+    }
+
+    @Test
+    void hasNoStackWithoutTheLabel() {
+        // Containers started by hand carry no Compose label; the name must not be guessed into a project.
+        var plain = new DockerContainer("2", List.of("/manual"), "img", "running", "Up 1 day", Map.of());
+        assertThat(mapper.map(plain).stack()).isNull();
+        var none = new DockerContainer("3", List.of("/manual"), "img", "running", "Up 1 day", null);
+        assertThat(mapper.map(none).stack()).isNull();
+        var blank = new DockerContainer("4", List.of("/manual"), "img", "running", "Up 1 day",
+                Map.of("com.docker.compose.project", "  "));
+        assertThat(mapper.map(blank).stack()).isNull();
     }
 }

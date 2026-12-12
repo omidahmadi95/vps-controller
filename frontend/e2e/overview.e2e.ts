@@ -76,10 +76,12 @@ test('Ruhig: kein Fehlerzähler in der Navigation, kein Vorfall', async ({ page 
   expect(errors).toEqual([])
 })
 
-test('Ruhig mit Vorgeschichte: die letzte Störung steht da, ohne Dopplung', async ({ page }) => {
+test('Ruhig mit Vorgeschichte: Ausfälle stehen unter ihrem Tag, nichts doppelt', async ({ page }) => {
   const errors = await open(page, { ...reports.calm, recentOutages: reports.problem.recentOutages })
-  await expect(page.getByText(/Letzte Störung/)).toHaveCount(1)
+  // a time without its day is unreadable once the window spans several days
+  await expect(page.locator('.entry.day')).not.toHaveCount(0)
   await expect(page.getByText(/Keine Unterbrechung über der Alarmschwelle/)).toHaveCount(0)
+  await expect(page.getByText('api.example.org', { exact: false })).toHaveCount(1)
   expect(errors).toEqual([])
 })
 

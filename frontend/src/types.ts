@@ -6,6 +6,8 @@ export interface ContainerView {
   state: ContainerState
   label: string
   detail: string
+  /** Compose project from the Docker label; null for containers started by hand. */
+  stack: string | null
 }
 
 export interface ContainerReport {

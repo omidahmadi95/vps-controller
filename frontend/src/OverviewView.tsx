@@ -1,6 +1,7 @@
+import { Fragment } from 'react'
 import { CircleCheck, CircleHelp, ExternalLink, Route, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { IncidentSeverity, Load, OverviewIncident, OverviewReport, OverviewSource, RecentOutage } from './types'
-import { ageText, hhmm, clock, duration, sinceDuration, sinceText } from './load'
+import { ageText, byDay, hhmm, clock, duration, sinceDuration, sinceText } from './load'
 import { portainerContainerUrl } from './config'
 import { Alert } from './state'
 
@@ -129,7 +130,6 @@ export function OverviewView({ load, onShowDienste }: { load: Load<OverviewRepor
   const { checkedAt, status, counts, incidents, sources, recentOutages } = load.report
   const v = verdict(status, counts)
   const age = ageText(sources.find((s) => s.name === 'checks')?.lastSeenAt ?? checkedAt, checkedAt)
-  const last = recentOutages[0]
 
   return (
     <div className="shift">
@@ -154,22 +154,7 @@ export function OverviewView({ load, onShowDienste }: { load: Load<OverviewRepor
           <IncidentCard key={`${inc.kind}-${inc.name}`} inc={inc} checkedAt={checkedAt} onShowDienste={onShowDienste} />
         ))}
 
-        {/* only when it adds something: without a last outage the seven-day entry below already says it */}
-        {incidents.length === 0 && status === 'CALM' && last && (
-          <div className="entry quiet">
-            <time>{hhmm(last.start)}</time>
-            <span className="node quiet" aria-hidden="true"><i /></span>
-            <div className="ev-t">
-              Letzte Störung <span className="mono">{last.name}</span>, seither keine Unterbrechung.
-            </div>
-          </div>
-        )}
-
-        <div className="entry day">
-          <time />
-          <span />
-          <div><div className="ev-t">Letzte sieben Tage</div></div>
-        </div>
+        <h2 className="sec">Letzte sieben Tage</h2>
 
         {recentOutages.length === 0 ? (
           <div className="entry quiet">
@@ -178,7 +163,16 @@ export function OverviewView({ load, onShowDienste }: { load: Load<OverviewRepor
             <div className="ev-t">Keine Unterbrechung über der Alarmschwelle.</div>
           </div>
         ) : (
-          recentOutages.map((o) => <PastOutage key={`${o.checkId}-${o.start}`} outage={o} />)
+          byDay(recentOutages, (o) => o.start).map(({ day, items }) => (
+            <Fragment key={day}>
+              <div className="entry day">
+                <time />
+                <span />
+                <div><div className="ev-t">{day}</div></div>
+              </div>
+              {items.map((o) => <PastOutage key={`${o.checkId}-${o.start}`} outage={o} />)}
+            </Fragment>
+          ))
         )}
       </div>
 

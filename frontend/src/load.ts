@@ -126,6 +126,26 @@ export function sinceDuration(iso: string, from: string): string {
 
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('de-CH')
 
+/** Day heading for the log: today and yesterday by name, older by date. */
+export function dayLabel(iso: string, now = new Date()): string {
+  const d = new Date(iso)
+  const days = Math.round((new Date(now.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86_400_000)
+  if (days === 0) return 'Heute'
+  if (days === 1) return 'Gestern'
+  return d.toLocaleDateString('de-CH', { weekday: 'long', day: '2-digit', month: '2-digit' })
+}
+
+/** Outages split into day runs, newest first, so a time never stands without its day. */
+export function byDay<T>(items: T[], at: (item: T) => string): { day: string; items: T[] }[] {
+  const out: { day: string; items: T[] }[] = []
+  for (const item of items) {
+    const day = dayLabel(at(item))
+    if (out.at(-1)?.day === day) out.at(-1)!.items.push(item)
+    else out.push({ day, items: [item] })
+  }
+  return out
+}
+
 /** Rail time: hours and minutes only, so a 56 px column stays readable. */
 export const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })
 
@@ -150,9 +170,13 @@ export function hostOf(url: string): string {
   }
 }
 
-/** Container name → the Compose project that owns it (`edge-proxy-1` → `edge-proxy`); null when unclear. */
-export function stackOf(name: string): string | null {
-  const m = /^(.+)-(\d+)$/.exec(name)
+/**
+ * The Compose project a container belongs to. The Docker label is the truth; the `-N` suffix of the name is
+ * only a fallback for containers started by hand, and never splits `honcho-api-1` from `honcho-redis-1`.
+ */
+export function stackOf(c: ContainerView): string | null {
+  if (c.stack) return c.stack
+  const m = /^(.+)-(\d+)$/.exec(c.name)
   return m ? m[1] : null
 }
 
@@ -160,7 +184,7 @@ export function stackOf(name: string): string | null {
 export function groupStacks(containers: ContainerView[], order: string[]): { stack: string; items: ContainerView[] }[] {
   const groups = new Map<string, ContainerView[]>()
   for (const c of containers) {
-    const key = stackOf(c.name) ?? 'Ohne Stack'
+    const key = stackOf(c) ?? 'Ohne Stack'
     groups.set(key, [...(groups.get(key) ?? []), c])
   }
   const rank = (items: ContainerView[]) => Math.min(...items.map((c) => {

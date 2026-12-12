@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import { CONTAINER_ORDER, ageText, bucketClass, countBy, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
+import { CONTAINER_ORDER, ageText, bucketClass, byDay, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
 import { Readout } from './state'
 import { ChecksView } from './ChecksView'
 import { ContainersView } from './ContainersView'
@@ -25,8 +25,8 @@ const checksReport: ChecksReport = {
 const containersReport: ContainerReport = {
   checkedAt: '2026-11-22T20:00:00Z',
   containers: [
-    { name: 'api', image: 'app:1', state: 'DEGRADED', label: 'Gestört', detail: 'Health-Check schlägt fehl' },
-    { name: 'web', image: 'nginx', state: 'RUNNING', label: 'Läuft', detail: 'Kein Health-Check definiert' },
+    { name: 'api', image: 'app:1', state: 'DEGRADED', label: 'Gestört', detail: 'Health-Check schlägt fehl', stack: 'billing' },
+    { name: 'web', image: 'nginx', state: 'RUNNING', label: 'Läuft', detail: 'Kein Health-Check definiert', stack: 'web' },
   ],
 }
 const buckets = (n: number): HistoryBucket[] =>
@@ -236,17 +236,25 @@ describe('overviewCounts', () => {
 })
 
 describe('stackOf / groupStacks', () => {
-  const c = (name: string, label: string) => ({ name, image: 'img', state: 'RUNNING' as const, label, detail: '' })
-  it('reads the Compose project off the container name and leaves free names alone', () => {
-    expect(stackOf('edge-proxy-1')).toBe('edge-proxy')
-    expect(stackOf('db-12')).toBe('db')
-    expect(stackOf('freecontainer')).toBeNull()
+  const c = (name: string, label: string, stack: string | null = null) =>
+    ({ name, image: 'img', state: 'RUNNING' as const, label, detail: '', stack })
+  it('trusts the Compose label over the name', () => {
+    expect(stackOf(c('honcho-api-1', 'Läuft', 'honcho'))).toBe('honcho')
+    expect(stackOf(c('honcho-redis-1', 'Läuft', 'honcho'))).toBe('honcho')
   })
-  it('groups by stack, most urgent group first, unknown names under one label', () => {
-    const groups = groupStacks([c('web-1', 'Läuft'), c('api-1', 'Gestört'), c('api-db-1', 'Läuft'), c('loose', 'Läuft')], CONTAINER_ORDER)
-    expect(groups.map((g) => g.stack)).toEqual(['api', 'api-db', 'Ohne Stack', 'web'])
-    expect(groups[0].items.map((i) => i.name)).toEqual(['api-1'])
-    expect(groups[2].items.map((i) => i.name)).toEqual(['loose'])
+  it('falls back to the name suffix only without a label', () => {
+    expect(stackOf(c('edge-proxy-1', 'Läuft'))).toBe('edge-proxy')
+    expect(stackOf(c('freecontainer', 'Läuft'))).toBeNull()
+  })
+  it('keeps one labelled project together instead of one group per service', () => {
+    const groups = groupStacks([
+      c('honcho-api-1', 'Läuft', 'honcho'),
+      c('honcho-redis-1', 'Läuft', 'honcho'),
+      c('honcho-db-1', 'Gestört', 'honcho'),
+      c('manual', 'Läuft'),
+    ], CONTAINER_ORDER)
+    expect(groups.map((g) => g.stack)).toEqual(['honcho', 'Ohne Stack'])
+    expect(groups[0].items).toHaveLength(3)
   })
 })
 
@@ -256,6 +264,20 @@ describe('ageText', () => {
     expect(ageText('2026-11-28T07:11:56Z', '2026-11-28T07:12:04Z')).toBe('vor 8 s')
     expect(ageText('2026-11-28T07:07:04Z', '2026-11-28T07:12:04Z')).toBe('vor 5 min')
     expect(ageText(null, '2026-11-28T07:12:04Z')).toBeNull()
+  })
+})
+
+describe('dayLabel / byDay', () => {
+  const now = new Date('2026-12-12T08:00:00Z')
+  it('names today and yesterday, dates anything older', () => {
+    expect(dayLabel('2026-12-12T01:18:00Z', now)).toBe('Heute')
+    expect(dayLabel('2026-12-11T22:55:00Z', now)).toBe('Gestern')
+    expect(dayLabel('2026-12-09T19:38:00Z', now)).toMatch(/^\w+, \d{2}\.\d{2}/)
+  })
+  it('groups consecutive outages per day so no time stands without its day', () => {
+    const items = [{ start: '2026-12-12T01:18:00Z' }, { start: '2026-12-11T22:55:00Z' }, { start: '2026-12-11T19:38:00Z' }]
+    const groups = byDay(items, (o) => o.start)
+    expect(groups.map((g) => g.items.length)).toEqual([1, 2])
   })
 })
 
