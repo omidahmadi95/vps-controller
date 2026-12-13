@@ -98,7 +98,7 @@ export function TimeChart({ name, metric, points, top, range = '24h', checkedAt 
           const cy = u.valToPos(ys[last]!, 'y', true)
           const ctx = u.ctx
           ctx.save()
-          ctx.fillStyle = ink('--accent', '#4fdbc8')
+          ctx.fillStyle = ink('--accent', '#7aa2ff')
           ctx.translate(cx, cy)
           ctx.rotate(Math.PI / 4)
           const r = 4 * devicePixelRatio

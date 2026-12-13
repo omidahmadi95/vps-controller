@@ -1,7 +1,8 @@
 import { Fragment, useState } from 'react'
-import { CircleCheck, CircleHelp, Clock, ExternalLink, Route, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { CircleCheck, CircleHelp, Clock, ExternalLink, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { IncidentSeverity, Load, OverviewIncident, OverviewReport, OverviewSource, OutageCause, RecentOutage } from './types'
-import { ageText, byDay, hhmm, railDay, clock, duration, loadOutage, sinceDuration, sinceText } from './load'
+import { ageText, clock, dayLanes, duration, hhmm, loadOutage, sinceDuration } from './load'
+import type { Lane } from './load'
 import { portainerContainerUrl } from './config'
 import { Alert } from './state'
 
@@ -59,57 +60,77 @@ const INCIDENT_ICON: Record<IncidentSeverity, LucideIcon> = {
 }
 
 
-function IncidentCard({ inc, checkedAt, onShowDienste, onShowLaufwerke }: { inc: OverviewIncident; checkedAt: string; onShowDienste: () => void; onShowLaufwerke?: () => void }) {
+/** dd.mm. HH:MM — times on this page span seven days, so every one carries its date. */
+const stamp = (iso: string) => `${new Date(iso).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit' })} ${hhmm(iso)}`
+
+function IncidentRow({ inc, checkedAt, onShowDienste, onShowLaufwerke }: { inc: OverviewIncident; checkedAt: string; onShowDienste: () => void; onShowLaufwerke?: () => void }) {
   const tone = INCIDENT_TONE[inc.severity]
   const Icon = INCIDENT_ICON[inc.severity]
-  const id = `inc-${inc.kind}-${inc.name}`.replace(/[^a-zA-Z0-9-]/g, '-')
   const logsUrl = inc.kind === 'CONTAINER' ? portainerContainerUrl(inc.name) : null
   return (
-    <div className="entry">
-      {/* an incident that began yesterday must not read as 22:40 today */}
-      <time dateTime={inc.since ?? undefined}>{inc.since ? <>{hhmm(inc.since)}{railDay(inc.since, checkedAt) && <small>{railDay(inc.since, checkedAt)}</small>}</> : '—'}</time>
-      {/* shape carries the severity too: triangle = problem, ring = unclear */}
-      <span className={`node ${tone}`} aria-hidden="true">
-        {inc.severity === 'INFORMATIONAL' ? <i /> : <Icon size={17} strokeWidth={2} />}
-      </span>
-      <article className={`inc ${tone}`}>
-        <h2 className="inc-h">
-          <button type="button" className="inc-head" aria-expanded="true" aria-controls={id}>
-            <span className="inc-title">{inc.name}</span>
-            {inc.since && (
-              <span className="inc-dur">{sinceDuration(inc.since, checkedAt)}<small>offen</small></span>
-            )}
-            <span className="inc-line">
-              <span className={`chip ${tone}`}><Icon size={13} strokeWidth={2} aria-hidden="true" />{inc.label}</span>
-              <span className="hint">seit {inc.since ? sinceText(inc.since) : 'unbekannt'}</span>
-            </span>
-          </button>
-        </h2>
-        <div className="inc-body" id={id}>
-          <div>
-            <div className="inc-inner">
-              {inc.detail && (
-                <div className="cause">
-                  <Route size={16} strokeWidth={1.6} aria-hidden="true" />
-                  <span>{inc.detail}</span>
-                </div>
-              )}
-              <div className="acts">
-                {logsUrl && (
-                  <a className="btn" href={logsUrl}><ExternalLink size={14} strokeWidth={1.6} aria-hidden="true" />Logs in Portainer</a>
-                )}
-                {inc.kind === 'CHECK' && (
-                  <button type="button" className="btn" onClick={onShowDienste}>Zum Dienst</button>
-                )}
-                {inc.mountpoint && onShowLaufwerke && (
-                  <button type="button" className="btn" onClick={onShowLaufwerke}>Zu Laufwerke</button>
-                )}
-                {inc.kind === 'SOURCE' && <span className="hint">{inc.state === 'UNREACHABLE' ? 'Die Quelle antwortet nicht.' : 'Die Quelle liefert keinen aktuellen Zustand.'} Andere Teile dieser Ansicht können veraltet sein.</span>}
-              </div>
-            </div>
+    <article className={`inc ${tone}`}>
+      <time className="inc-since" dateTime={inc.since ?? undefined}>{inc.since ? stamp(inc.since) : 'seit unbekannt'}</time>
+      <div className="inc-body">
+        <h3 className="inc-title">{inc.name} <span className={`chip ${tone}`}><Icon size={13} strokeWidth={2} aria-hidden="true" />{inc.label}</span></h3>
+        {inc.detail && <p className="inc-detail">{inc.detail}</p>}
+        {inc.kind === 'SOURCE' && <p className="hint">{inc.state === 'UNREACHABLE' ? 'Die Quelle antwortet nicht.' : 'Die Quelle liefert keinen aktuellen Zustand.'} Andere Teile dieser Ansicht können veraltet sein.</p>}
+      </div>
+      <span className="inc-dur">{inc.since ? sinceDuration(inc.since, checkedAt) : '—'}<small>offen</small></span>
+      <div className="acts">
+        {logsUrl && <a className="btn" href={logsUrl}><ExternalLink size={14} strokeWidth={1.6} aria-hidden="true" />Logs in Portainer</a>}
+        {inc.kind === 'CHECK' && <button type="button" className="btn" onClick={onShowDienste}>Zum Dienst</button>}
+        {inc.mountpoint && onShowLaufwerke && <button type="button" className="btn" onClick={onShowLaufwerke}>Zu Laufwerke</button>}
+      </div>
+    </article>
+  )
+}
+
+/** A stale expectation is not an outage: one muted line, never a card that competes with a real incident. */
+function NoteRow({ inc }: { inc: OverviewIncident }) {
+  return (
+    <p className="note">
+      <span className="chip muted"><Clock size={13} strokeWidth={2} aria-hidden="true" />{inc.label}</span>
+      <span><b>{inc.name}</b>{inc.detail && ` · ${inc.detail}`}{inc.since && ` · seit ${stamp(inc.since)}`}</span>
+    </p>
+  )
+}
+
+const DAY = new Intl.DateTimeFormat('de-CH', { weekday: 'short' })
+
+/** Seven times 24 h reach into an eighth calendar day; that day gets a band too when an outage began on it. */
+function laneDays(outages: RecentOutage[], now: string): number {
+  const midnight = (iso: string) => new Date(iso).setHours(0, 0, 0, 0)
+  const today = midnight(now)
+  const oldest = Math.min(today, ...outages.map((o) => midnight(o.start)))
+  return Math.max(7, Math.round((today - oldest) / 864e5) + 1) // round: a clock change makes one day 23 or 25 h
+}
+
+function laneCount(l: Lane): string {
+  const parts = [l.outages ? `${l.outages} ${l.outages === 1 ? 'Ausfall' : 'Ausfälle'}` : '', l.open ? `${l.open} offen` : '']
+  return parts.filter(Boolean).join(' · ') || 'ruhig'
+}
+
+/** Seven local days as 24-hour bands: when it broke matters as much as how often. The list below is the text. */
+function Lanes({ lanes, checkedAt }: { lanes: Lane[]; checkedAt: string }) {
+  const nowPct = (() => {
+    const n = new Date(checkedAt)
+    const d = new Date(n)
+    d.setHours(0, 0, 0, 0)
+    return ((n.getTime() - d.getTime()) / 864e5) * 100
+  })()
+  return (
+    <div className="lanes">
+      {lanes.map((l, i) => (
+        <Fragment key={l.start}>
+          <span className="lane-day">{i === 0 ? <b>Heute</b> : <b>{DAY.format(new Date(l.start)).replace('.', '')}</b>} {new Date(l.start).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit' })}</span>
+          <div className="lane" aria-hidden="true">
+            {l.segments.map((s, j) => <i key={j} className={s.open ? 'open' : undefined} style={{ left: `${s.from}%`, width: `${s.to - s.from}%` }} />)}
+            {i === 0 && <span className="lane-now" style={{ left: `${nowPct}%` }} />}
           </div>
-        </div>
-      </article>
+          <span className="lane-n">{laneCount(l)}</span>
+        </Fragment>
+      ))}
+      <div className="lane-axis" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
     </div>
   )
 }
@@ -123,32 +144,26 @@ function PastOutage({ outage }: { outage: RecentOutage }) {
     void loadOutage(outage).then(setCauses)
   }
   return (
-    <div className="entry">
-      <time dateTime={outage.start}>{hhmm(outage.start)}</time>
-      <span className="node ok" aria-hidden="true"><i /></span>
-      <div>
-        <div className="ev-t"><b>{outage.name}</b> {duration(outage.durationSeconds)} nicht erreichbar</div>
-        <div className="ev-m">
-          <span>{outage.failures} fehlgeschlagene {outage.failures === 1 ? 'Prüfung' : 'Prüfungen'}</span>
-          <span>{outage.end ? `erholt ${hhmm(outage.end)}` : 'offen'}</span>
-          <button type="button" className="cause-btn" aria-expanded={causes !== undefined} aria-controls={id} onClick={toggle}>Ursache</button>
+    <li className="past">
+      <time dateTime={outage.start}>{stamp(outage.start)}</time>
+      <span><b>{outage.name}</b> <span className="hint">{outage.failures} fehlgeschlagene {outage.failures === 1 ? 'Prüfung' : 'Prüfungen'} · {outage.end ? `erholt ${hhmm(outage.end)}` : 'offen'}</span></span>
+      <span className="past-dur">{duration(outage.durationSeconds)}</span>
+      <button type="button" className="cause-btn" aria-expanded={causes !== undefined} aria-controls={id} onClick={toggle}>Ursache</button>
+      {causes !== undefined && (
+        <div id={id} className="causes" aria-live="polite">
+          {causes === 'loading' ? <span className="hint">Lädt …</span>
+            : causes === null ? <span className="hint">Ursache nicht abrufbar</span>
+              : causes.length === 0 ? <span className="hint">Keine Fehlermeldung gespeichert</span>
+                : <ul>{causes.map((c) => (
+                  <li key={`${c.message}-${c.first}`}>
+                    <span className="mono">{c.message}</span>
+                    {c.hint && <span className="cause-hint">{c.hint}</span>}
+                    <span className="cause-n">{c.count}× · {c.first === c.last ? hhmm(c.first) : `${hhmm(c.first)}–${hhmm(c.last)}`}</span>
+                  </li>
+                ))}</ul>}
         </div>
-        {causes !== undefined && (
-          <div id={id} className="causes" aria-live="polite">
-            {causes === 'loading' ? <span className="hint">Lädt …</span>
-              : causes === null ? <span className="hint">Ursache nicht abrufbar</span>
-                : causes.length === 0 ? <span className="hint">Keine Fehlermeldung gespeichert</span>
-                  : <ul>{causes.map((c) => (
-                    <li key={`${c.message}-${c.first}`}>
-                      <span className="mono">{c.message}</span>
-                      {c.hint && <span className="cause-hint">{c.hint}</span>}
-                      <span className="cause-n">{c.count}× · {c.first === c.last ? hhmm(c.first) : `${hhmm(c.first)}–${hhmm(c.last)}`}</span>
-                    </li>
-                  ))}</ul>}
-          </div>
-        )}
-      </div>
-    </div>
+      )}
+    </li>
   )
 }
 
@@ -166,13 +181,7 @@ export function OverviewView({ load, onShowDienste, onShowLaufwerke }: { load: L
   if (load.kind === 'loading') {
     return (
       <div>
-        <div className="cards" aria-hidden="true">
-          {[0, 1].map((i) => (
-            <div className="inc" key={i}>
-              <div className="inc-inner"><span className="skel" /><span className="skel" /></div>
-            </div>
-          ))}
-        </div>
+        <div className="sys-loading" aria-hidden="true"><span className="skel" /><span className="skel" /></div>
         <span className="sr-only">Wird geladen</span>
       </div>
     )
@@ -188,46 +197,33 @@ export function OverviewView({ load, onShowDienste, onShowLaufwerke }: { load: L
   return (
     <div className="shift">
       <div className="log">
-        <div className="entry now">
-          <time dateTime={checkedAt}>{hhmm(checkedAt)}</time>
-          <span className="node" aria-hidden="true"><i /></span>
-          <div>
-            <h1 className={`verdict ${status.toLowerCase()}`}>{v.title}</h1>
-            {v.sub && <p className="verdict-sub">{v.sub}</p>}
-            <span className="stamp"><span className="nw">Stand <b>{age ?? clock(checkedAt)}</b></span></span>
-            <div className="lage-strip" aria-label="Lage kurz">
-              <div><b className={counts.problem > 0 ? 'bad' : ''}>{counts.problem}</b><span>Gestört</span></div>
-              <div><b className={counts.uncertain > 0 ? 'warn' : ''}>{counts.uncertain}</b><span>Unklar</span></div>
-              <div><b>{counts.ok}</b><span title="In Ordnung">OK</span></div>
-              <div><b>{counts.stopped}</b><span>Gestoppt</span></div>
-            </div>
+        <header className="log-head">
+          <h1 className={`verdict ${status.toLowerCase()}`}>{v.title}</h1>
+          {v.sub && <p className="verdict-sub">{v.sub}</p>}
+          <div className="lage-strip" aria-label="Lage kurz">
+            <span><b className={counts.problem > 0 ? 'bad' : ''}>{counts.problem}</b> gestört</span>
+            <span><b className={counts.uncertain > 0 ? 'warn' : ''}>{counts.uncertain}</b> unklar</span>
+            <span><b>{counts.ok}</b> <span title="In Ordnung">ok</span></span>
+            <span><b>{counts.stopped}</b> gestoppt</span>
           </div>
-        </div>
+          <span className="stamp"><span className="nw">Stand <b>{age ?? clock(checkedAt)}</b></span></span>
+        </header>
 
-        {incidents.map((inc) => (
-          <IncidentCard key={`${inc.kind}-${inc.name}`} inc={inc} checkedAt={checkedAt} onShowDienste={onShowDienste} onShowLaufwerke={onShowLaufwerke} />
-        ))}
-
-        <h2 className="sec">Letzte sieben Tage</h2>
-
-        {recentOutages.length === 0 ? (
-          <div className="entry quiet">
-            <time>—</time>
-            <span className="node quiet" aria-hidden="true"><i /></span>
-            <div className="ev-t">Keine Unterbrechung über der Alarmschwelle.</div>
-          </div>
-        ) : (
-          byDay(recentOutages, (o) => o.start).map(({ day, items }) => (
-            <Fragment key={day}>
-              <div className="entry day">
-                <time />
-                <span />
-                <div><div className="ev-t">{day}</div></div>
-              </div>
-              {items.map((o) => <PastOutage key={`${o.checkId}-${o.start}`} outage={o} />)}
-            </Fragment>
-          ))
+        {needsYou.length > 0 && (
+          <section aria-labelledby="open-h">
+            <h2 id="open-h" className="sec">Offen</h2>
+            {needsYou.map((inc) => (
+              <IncidentRow key={`${inc.kind}-${inc.name}`} inc={inc} checkedAt={checkedAt} onShowDienste={onShowDienste} onShowLaufwerke={onShowLaufwerke} />
+            ))}
+          </section>
         )}
+        {notes.map((inc) => <NoteRow key={`${inc.kind}-${inc.name}`} inc={inc} />)}
+
+        <h2 className="sec">Sieben Tage</h2>
+        <Lanes lanes={dayLanes(recentOutages, needsYou, checkedAt, laneDays(recentOutages, checkedAt))} checkedAt={checkedAt} />
+        {recentOutages.length === 0
+          ? <p className="hint quiet">Keine Unterbrechung über der Alarmschwelle.</p>
+          : <ul className="pasts">{recentOutages.map((o) => <PastOutage key={`${o.checkId}-${o.start}`} outage={o} />)}</ul>}
       </div>
 
       <aside className="lage" aria-label="Lage">

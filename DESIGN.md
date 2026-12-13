@@ -2,28 +2,28 @@
 name: VPS Controller
 description: Private night-shift logbook for one server — what is wrong now, since when, and why
 colors:
-  ink-bg: "#0f1419"
-  ink-side: "#0a0f14"
-  ink-surface: "#151b21"
-  ink-raised: "#232b33"
-  ink-sunk: "#1b2229"
-  ink-text: "#dee3ea"
-  ink-text-2: "#b5c1be"
-  ink-text-3: "#9ba9a6"
-  paper-bg: "#f7f9ff"
-  paper-side: "#f0f4fb"
+  ink-bg: "#0d1220"
+  ink-side: "#090d18"
+  ink-surface: "#131a2b"
+  ink-raised: "#1e2840"
+  ink-sunk: "#182036"
+  ink-text: "#e3e8f4"
+  ink-text-2: "#aeb8cf"
+  ink-text-3: "#8893ad"
+  paper-bg: "#f5f7fc"
+  paper-side: "#eceff8"
   paper-surface: "#ffffff"
-  paper-text: "#171c21"
-  paper-text-2: "#3c4947"
-  paper-text-3: "#566461"
-  now-dark: "#4fdbc8"
-  now-light: "#006b5f"
-  bad-dark: "#ffb4ab"
-  bad-dot-dark: "#ffb4ab"
-  bad-light: "#ba1a1a"
+  paper-text: "#141a2c"
+  paper-text-2: "#3d4663"
+  paper-text-3: "#5d6684"
+  now-dark: "#7aa2ff"
+  now-light: "#2f5bd3"
+  bad-dark: "#ff8f8f"
+  bad-dot-dark: "#ff8f8f"
+  bad-light: "#b42318"
   badge-bad: "#dc2626"
-  warn-dark: "#ffb95f"
-  warn-light: "#855300"
+  warn-dark: "#e8b86a"
+  warn-light: "#8a5800"
   ok-dark: "#34d399"
   ok-light: "#047857"
 typography:
@@ -91,11 +91,13 @@ components:
 
 ## Overview
 
-The overview is a **Schichtbuch** (shift log), not a dashboard. Time is the spine: a hairline rail with mono times;
-the head of the rail is *Jetzt* (verdict + freshness stamp), open incidents stand expanded right under it, past events
-hang off the rail, and quiet hours fold into one line that proves they were watched
-(`bis 12:16 ruhig · 2'412 Prüfungen`). A *Lage* column (desktop) or counter strip (phone) carries only what is not fine
-plus host pressure. Other views (Dienste, Stacks, Soll/Ist, System) are calm tables in the same vocabulary.
+The overview is a **Schichtbuch** in the form of a shift plan, not a dashboard. One verdict line (state dot, sentence,
+freshness stamp; counts inline on the phone), then **Offen**: one row per open incident with its date and time, cause,
+open duration and the one action that leads to the fix. Stale expectations are a muted note line, never a card. Then
+**Sieben Tage**: one 0–24 h band per local day, red ticks for outages over the alarm threshold, an outlined amber span
+for what is still open, a blue line for now — so *when* it broke reads as fast as *how often*. The outage list under
+the bands is the same data as text, each with its cause on demand. A *Lage* column (desktop) carries only what is not
+fine plus the sources. Other views (Dienste, Stacks, Soll/Ist, System) are calm tables in the same vocabulary.
 
 Use scene: one owner, phone in a dark room after a Telegram alert; desktop when acting. That is why dark ("Nacht") is
 the default and the font is chosen for glance-legibility.
@@ -104,11 +106,12 @@ the default and the font is chosen for glance-legibility.
 
 Restrained: an ink-tinted near-black ramp (paper ramp in light mode), three text roles, and colour only with meaning.
 
-- **The wordmark mark is the one place petrol is decoration.** Brand identity, not state; every state stays
-  text + shape.
-- **Petrol = now and selection, nothing else.** The Jetzt diamond, the live stamp value, the selected tab. Charts and
+- **Palette Nachtblau:** a cool blue-black ramp (blue-white paper in light mode). The wordmark mark is the one place the
+  blue accent is decoration; every state stays text + shape.
+- **Blue = now and selection, nothing else.** The now line in the day bands, the live stamp value, the selected tab. Charts and
   historical traces are neutral grey; links are neutral with an underline.
-- **Red = open incident** (border tint, chip, rail node). **Amber = deviation / pressure** (drift, swap, certificate).
+- **Red = open incident** (row tint with a red edge, chip, band tick). The verdict sentence stays in text colour
+  unless an outage is confirmed; its state is the dot in front. **Amber = deviation / pressure** (drift, swap, certificate).
   **Green = recovered** past events and fresh sources.
 - In calm, host bars go neutral; nothing amber or red appears unless a value is actually out of bounds.
 - Small white-on-red text (tab badge) uses `#dc2626` for ≥4.5:1.
@@ -124,8 +127,8 @@ German decimal comma, sentence case, no uppercase tracked labels.
 
 - Desktop: 232 px sidebar (views with mono counts, data sources with age at its foot) + content; Schichtbuch content
   is log `1fr` + Lage `420px`, gap 32.
-- Log entry grid: `time 56px · rail 24px · content`, column gap 12 (phone 40 · 20 · gap 8). The rail sits at
-  `time + gap + rail/2` so it passes through every node.
+- Open row grid: `date+time 104px · content · duration`, actions under the content; on the phone date and duration
+  share the first line. Day bands: `day 76px · band · count 112px` (phone: no count column).
 - Phone ≤900 px: no sidebar; sticky translucent header, counter strip directly under the verdict, translucent bottom
   tab bar with count badges; Lage panel after the log.
 - Spacing on a 4 px grid; more space above a heading than below.
@@ -159,5 +162,5 @@ triangle; past nodes are small dots (green recovered, hollow quiet).
 - Do say what is confirmed vs. inferred ("Bestätigt ist nur der gemeinsame Weg").
 - Do keep motion to state: chevron rotate, body expand 260 ms, press scale .98; nothing loops except the live stamp text.
 - Don't add stat-card grids, sparklines, gradients, glass on content, or a side bar on rounded boxes.
-- Don't use petrol for history or decoration.
+- Don't use the blue accent for history or decoration.
 - Don't add actions that act on the server; the controller links out.

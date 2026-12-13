@@ -68,7 +68,8 @@ test('Problem: Urteil, Vorfall mit Ursache, Sprung zum Dienst', async ({ page })
   await expect(page.getByRole('heading', { name: '1 Vorfall braucht dich' })).toBeVisible()
   await expect(page.getByText('HTTP 503 (erwartet 200-399)')).toBeVisible()
   // the log keeps the past as well: the incident leads, history follows
-  await expect(page.getByText('Letzte sieben Tage')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sieben Tage' })).toBeVisible()
+  await expect(page.locator('.lane')).toHaveCount(7)
   expect(await noHorizontalOverflow(page)).toBe(true)
   await page.getByRole('button', { name: 'Zum Dienst' }).click()
   await expect(page.locator('[aria-current="page"]').filter({ visible: true })).toHaveText(/Dienste/)
@@ -88,7 +89,9 @@ test('Ruhig: kein Fehlerzähler in der Navigation, kein Vorfall', async ({ page 
 test('Ruhig mit Vorgeschichte: Ausfälle stehen unter ihrem Tag, nichts doppelt', async ({ page }) => {
   const errors = await open(page, { ...reports.calm, recentOutages: reports.problem.recentOutages })
   // a time without its day is unreadable once the window spans several days
-  await expect(page.locator('.entry.day')).not.toHaveCount(0)
+  await expect(page.locator('.past time').first()).toHaveText(/^\d{2}\.\d{2}\. \d{2}:\d{2}$/)
+  // the outage also stands on its day band
+  await expect(page.locator('.lane i')).not.toHaveCount(0)
   await expect(page.getByText(/Keine Unterbrechung über der Alarmschwelle/)).toHaveCount(0)
   await expect(page.getByText('api.example.org', { exact: false })).toHaveCount(1)
   expect(errors).toEqual([])

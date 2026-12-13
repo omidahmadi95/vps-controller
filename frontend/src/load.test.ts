@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import { railDay, daysUntilFull, loadFilesystems, steadyTrend, metricReference, metricStats, chartTime, ageText, bucketClass, byDay, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
+import { dayLanes, daysUntilFull, loadFilesystems, steadyTrend, metricReference, metricStats, chartTime, ageText, bucketClass, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
 import { Readout } from './state'
 import { ChecksView } from './ChecksView'
 import { ContainersView } from './ContainersView'
@@ -275,17 +275,12 @@ describe('ageText', () => {
   })
 })
 
-describe('dayLabel / byDay', () => {
+describe('dayLabel', () => {
   const now = new Date('2026-12-12T08:00:00Z')
   it('names today and yesterday, dates anything older', () => {
     expect(dayLabel('2026-12-12T01:18:00Z', now)).toBe('Heute')
     expect(dayLabel('2026-12-11T22:55:00Z', now)).toBe('Gestern')
     expect(dayLabel('2026-12-09T19:38:00Z', now)).toMatch(/^\w+, \d{2}\.\d{2}/)
-  })
-  it('groups consecutive outages per day so no time stands without its day', () => {
-    const items = [{ start: '2026-12-12T01:18:00Z' }, { start: '2026-12-11T22:55:00Z' }, { start: '2026-12-11T19:38:00Z' }]
-    const groups = byDay(items, (o) => o.start)
-    expect(groups.map((g) => g.items.length)).toEqual([1, 2])
   })
 })
 
@@ -307,7 +302,7 @@ describe('OverviewView', () => {
   })
   it('shows the recent outages of the last seven days', () => {
     const html = renderToStaticMarkup(createElement(OverviewView, { load: { kind: 'ok', report: overviewReport }, onShowDienste: () => {} }))
-    expect(html).toContain('Letzte sieben Tage')
+    expect(html).toContain('Sieben Tage')
     expect(html).toContain('shop.example.org')
     expect(html).toContain('2 min')
   })
@@ -516,10 +511,26 @@ describe('filesystems', () => {
     expect(daysUntilFull(null, -1)).toBeNull()
   })
 })
-describe('railDay', () => {
-  it('is empty for today and a short date otherwise', () => {
-    const now = '2026-12-12T12:00:00'
-    expect(railDay('2026-12-12T08:00:00', now)).toBe('')
-    expect(railDay('2026-12-11T22:40:00', now)).toBe('11.12.')
+describe('dayLanes', () => {
+  // local times: the lanes are local days
+  const now = new Date(2026, 11, 13, 12, 0).toISOString()
+  const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).toISOString()
+
+  it('places an outage on its day and runs an open incident across midnight up to now', () => {
+    const lanes = dayLanes([{ start: at(11, 6), end: at(11, 12) }], [{ since: at(12, 18) }], now)
+    expect(lanes).toHaveLength(7)
+    expect(lanes[0].segments).toEqual([{ from: 0, to: 50, open: true }])
+    expect(lanes[0].open).toBe(1)
+    expect(lanes[1].segments).toEqual([{ from: 75, to: 100, open: true }])
+    expect(lanes[2].segments).toEqual([{ from: 25, to: 50, open: false }])
+    expect(lanes[2].outages).toBe(1)
+    expect(lanes[3].segments).toEqual([])
+  })
+
+  it('an unfinished outage ends at now, and one starting before the window still draws its tail', () => {
+    const lanes = dayLanes([{ start: at(13, 11), end: null }, { start: at(6, 23), end: at(7, 1) }], [], now)
+    expect(lanes[0].segments).toEqual([{ from: 11 / 24 * 100, to: 50, open: false }])
+    expect(lanes[6].segments[0].from).toBe(0)
+    expect(lanes[6].outages).toBe(0)
   })
 })

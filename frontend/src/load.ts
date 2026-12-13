@@ -240,23 +240,6 @@ export function dayLabel(iso: string, now = new Date()): string {
   return d.toLocaleDateString('de-CH', { weekday: 'long', day: '2-digit', month: '2-digit' })
 }
 
-/** The day under a rail time when it is not today: short enough for the 36px phone column. */
-export function railDay(iso: string, now: string): string {
-  const d = new Date(iso)
-  return d.toDateString() === new Date(now).toDateString() ? '' : d.toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit' })
-}
-
-/** Outages split into day runs, newest first, so a time never stands without its day. */
-export function byDay<T>(items: T[], at: (item: T) => string): { day: string; items: T[] }[] {
-  const out: { day: string; items: T[] }[] = []
-  for (const item of items) {
-    const day = dayLabel(at(item))
-    if (out.at(-1)?.day === day) out.at(-1)!.items.push(item)
-    else out.push({ day, items: [item] })
-  }
-  return out
-}
-
 /** Rail time: hours and minutes only, so a 56 px column stays readable. */
 export const hhmm = (iso: string) => new Date(iso).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })
 
@@ -320,3 +303,44 @@ export function ageText(lastSeenAt: string | null, checkedAt: string): string | 
 }
 
 export const pct = (v: number | null) => (v == null ? '—' : `${v.toFixed(1).replace('.', ',')} %`)
+export interface LaneSegment { from: number; to: number; open: boolean }
+export interface Lane { start: string; segments: LaneSegment[]; outages: number; open: number }
+
+/**
+ * The seven-day plan of the Schichtbuch: one lane per local day, newest first, with each outage and each still
+ * open incident as a span in percent of that day. An open span runs to now; nothing is drawn after now.
+ */
+export function dayLanes(outages: { start: string; end: string | null }[], open: { since: string | null }[], now: string, days = 7): Lane[] {
+  const nowMs = new Date(now).getTime()
+  const lanes: Lane[] = []
+  for (let i = 0; i < days; i++) {
+    const d = new Date(nowMs)
+    d.setHours(0, 0, 0, 0)
+    d.setDate(d.getDate() - i)
+    const from = d.getTime()
+    const next = new Date(d)
+    next.setDate(d.getDate() + 1)
+    const len = next.getTime() - from // 23 or 25 h on a clock change
+    const span = (a: number, b: number, isOpen: boolean): LaneSegment | null => {
+      const s = Math.max(a, from)
+      const e = Math.min(b, next.getTime(), nowMs)
+      return e > s || (e === s && a >= from && a < next.getTime()) ? { from: ((s - from) / len) * 100, to: ((e - from) / len) * 100, open: isOpen } : null
+    }
+    const segments: LaneSegment[] = []
+    let count = 0
+    for (const o of outages) {
+      const a = new Date(o.start).getTime()
+      const seg = span(a, o.end ? new Date(o.end).getTime() : nowMs, false)
+      if (seg) segments.push(seg)
+      if (a >= from && a < next.getTime()) count++
+    }
+    let openHere = 0
+    for (const inc of open) {
+      if (!inc.since) continue
+      const seg = span(new Date(inc.since).getTime(), nowMs, true)
+      if (seg) { segments.push(seg); openHere++ }
+    }
+    lanes.push({ start: d.toISOString(), segments, outages: count, open: openHere })
+  }
+  return lanes
+}

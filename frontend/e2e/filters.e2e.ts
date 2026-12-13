@@ -67,14 +67,14 @@ test('Stacks: Suche über Stack und Container, Zustand, kein Treffer und Reset',
 })
 
 for (const scheme of ['light', 'dark'] as const) {
-  test(`Sharp Instrument: ${scheme}, Petrol-Auswahl und 44-px-Bedienung`, async ({ page }) => {
+  test(`Sharp Instrument: ${scheme}, blaue Auswahl und 44-px-Bedienung`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme })
     await open(page, 'Dienste')
     const tokens = await page.evaluate(() => {
       const s = getComputedStyle(document.documentElement)
       return { accent: s.getPropertyValue('--accent').trim(), healthy: s.getPropertyValue('--ok-text').trim(), radius: s.getPropertyValue('--r-card').trim() }
     })
-    expect(tokens.accent).toBe(scheme === 'dark' ? '#4fdbc8' : '#006b5f')
+    expect(tokens.accent).toBe(scheme === 'dark' ? '#7aa2ff' : '#2f5bd3')
     expect(tokens.accent).not.toBe(tokens.healthy)
     expect(tokens.radius).toBe('6px')
     const small = await page.locator('button, input, select, summary, a.btn').evaluateAll((nodes) => nodes.filter((n) => {
