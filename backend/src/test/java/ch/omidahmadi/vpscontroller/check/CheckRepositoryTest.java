@@ -189,6 +189,8 @@ class CheckRepositoryTest {
                 .containsExactly(NOW.minusSeconds(90));
         assertThat(rows.getFirst().name()).isEqualTo("Api");
         assertThat(rows.getFirst().ok()).isFalse();
+        assertThat(rows.getFirst().error()).isEqualTo("HTTP 500");
+        assertThat(rows.getFirst().url()).isEqualTo("https://api.example.org/ping");
     }
 
     @Test

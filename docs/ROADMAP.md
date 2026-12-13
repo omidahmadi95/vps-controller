@@ -149,6 +149,11 @@ Persist and explain state transitions, outage duration and relevant technical co
 - `FailureHint` names where in the chain a failure points, only where the evidence proves it: 502/504 = the proxy
   answered and the service behind it did not, 52x = Cloudflare could not reach the server, a timeout, an
   unresolvable name. Unknown codes get no hint instead of a guess.
+- Outages that share a proven part of their path are one row (`SharedCause`): name resolution failing for at least
+  three services on at least two domains within two-minute steps points at the probing server's resolver or a common
+  DNS provider, not at the services. Simultaneity alone never groups; the real 9-service drop on 2026-12-09 was
+  exactly this case.
+- Every open incident can be copied as a plain-text handoff for the operator.
 - Open: the response-time series around an outage, and container transitions (Docker keeps no history the
   controller could read; that needs its own record).
 

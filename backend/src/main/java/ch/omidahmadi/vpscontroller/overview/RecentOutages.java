@@ -45,8 +45,10 @@ final class RecentOutages {
                     Instant startAt = series.get(start).checkedAt();
                     Instant endAt = i < series.size() ? series.get(i).checkedAt() : null;
                     long seconds = Duration.between(startAt, endAt != null ? endAt : now).getSeconds();
+                    // one unresolvable name in the run is enough: the probe never reached any server at all
+                    boolean dns = series.subList(start, i).stream().anyMatch(r -> SharedCause.isNameResolution(r.error()));
                     outages.add(new Overview.RecentOutage(series.get(start).checkId(), series.get(start).name(),
-                            startAt, endAt, seconds, failures));
+                            startAt, endAt, seconds, failures, SharedCause.host(series.get(start).url()), dns));
                 }
             }
         }

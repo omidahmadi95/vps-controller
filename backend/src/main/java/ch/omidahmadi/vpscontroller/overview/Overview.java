@@ -8,7 +8,12 @@ import java.util.List;
  * happened in the last seven days. Plain data — every decision is made in {@link OverviewService}.
  */
 public record Overview(Instant checkedAt, OverviewStatus status, Counts counts, List<Incident> incidents,
-                       List<Source> sources, List<RecentOutage> recentOutages) {
+                       List<Source> sources, List<RecentOutage> recentOutages, List<OutageGroup> outageGroups) {
+
+    public Overview(Instant checkedAt, OverviewStatus status, Counts counts, List<Incident> incidents,
+                    List<Source> sources, List<RecentOutage> recentOutages) {
+        this(checkedAt, status, counts, incidents, sources, recentOutages, List.of());
+    }
 
     /** One row per state class. {@code problem}/{@code uncertain} equal the incident counts of that severity. */
     public record Counts(int problem, int uncertain, int ok, int stopped, int paused) {
@@ -43,6 +48,17 @@ public record Overview(Instant checkedAt, OverviewStatus status, Counts counts, 
 
     /** One maximal run of failed probes in the last seven days, at least the check's failure threshold long. */
     public record RecentOutage(long checkId, String name, Instant start, Instant end, long durationSeconds,
-                               int failures) {
+                               int failures, String host, boolean nameResolution) {
+
+        public RecentOutage(long checkId, String name, Instant start, Instant end, long durationSeconds, int failures) {
+            this(checkId, name, start, end, durationSeconds, failures, null, false);
+        }
+    }
+
+    /**
+     * Outages that share a proven part of their path, not merely their minute. {@code members} are the outages
+     * of the group, in start order; {@code domains} counts the distinct registrable domains among them.
+     */
+    public record OutageGroup(String kind, Instant start, Instant end, int domains, List<RecentOutage> members) {
     }
 }

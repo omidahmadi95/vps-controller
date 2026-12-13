@@ -116,9 +116,9 @@ public class OverviewService {
         OverviewStatus status = problem > 0 ? OverviewStatus.PROBLEM
                 : uncertain > 0 ? OverviewStatus.UNCERTAIN : OverviewStatus.CALM;
 
+        List<Overview.RecentOutage> outages = RecentOutages.of(repository.resultsForOverview(now.minus(WINDOW)), now);
         return new Overview(now, status, new Overview.Counts(problem, uncertain, ok, stopped, paused), incidents,
-                List.of(checksSource, containerSource, heartbeatSource, alertSource),
-                RecentOutages.of(repository.resultsForOverview(now.minus(WINDOW)), now));
+                List.of(checksSource, containerSource, heartbeatSource, alertSource), outages, SharedCause.of(outages));
     }
 
     private Overview.Source checksSource(List<CheckRepository.OverviewCheck> checks, Instant now,

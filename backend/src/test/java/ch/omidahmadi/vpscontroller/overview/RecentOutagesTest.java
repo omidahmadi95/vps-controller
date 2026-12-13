@@ -93,4 +93,17 @@ class RecentOutagesTest {
     private static OverviewResult res(long checkId, String name, int threshold, Instant at, boolean ok) {
         return new OverviewResult(checkId, name, threshold, at, ok);
     }
+
+    @Test
+    void anUnresolvableNameAnywhereInTheRunMarksIt() {
+        List<OverviewResult> rows = List.of(
+                new OverviewResult(1, "Shop", 2, NOW.minusSeconds(300), false, "https://shop.example.org/h", "Zeitüberschreitung nach 10 s"),
+                new OverviewResult(1, "Shop", 2, NOW.minusSeconds(240), false, "https://shop.example.org/h", "Keine Verbindung: UnresolvedAddressException"),
+                new OverviewResult(1, "Shop", 2, NOW.minusSeconds(180), true, "https://shop.example.org/h", null));
+
+        assertThat(RecentOutages.of(rows, NOW)).singleElement().satisfies(o -> {
+            assertThat(o.nameResolution()).isTrue();
+            assertThat(o.host()).isEqualTo("shop.example.org");
+        });
+    }
 }

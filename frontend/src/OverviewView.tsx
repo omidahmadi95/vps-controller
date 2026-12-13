@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import { CircleCheck, CircleHelp, Clock, Copy, ExternalLink, TriangleAlert, type LucideIcon } from 'lucide-react'
-import type { IncidentSeverity, Load, OverviewIncident, OverviewReport, OverviewSource, OutageCause, RecentOutage } from './types'
+import type { IncidentSeverity, Load, OverviewIncident, OverviewReport, OverviewSource, OutageCause, OutageGroup, RecentOutage } from './types'
 import { ageText, clock, dayLanes, duration, handoffText, hhmm, loadOutage, sinceDuration } from './load'
 import type { Lane } from './load'
 import { portainerContainerUrl } from './config'
@@ -148,6 +148,25 @@ function Lanes({ lanes, checkedAt }: { lanes: Lane[]; checkedAt: string }) {
   )
 }
 
+const key = (o: RecentOutage) => `${o.checkId}-${o.start}`
+
+/** One row for outages with a proven shared path; the single cases stay one click away. */
+function PastGroup({ group, checkedAt }: { group: OutageGroup; checkedAt: string }) {
+  const seconds = Math.round(((group.end ? new Date(group.end) : new Date(checkedAt)).getTime() - new Date(group.start).getTime()) / 1000)
+  return (
+    <li className="past past-group">
+      <details>
+        <summary>
+          <time dateTime={group.start}>{stamp(group.start)}</time>
+          <span><b>{group.members.length} Dienste auf {group.domains} Domains</b> <span className="hint">Namensauflösung gescheitert · gemeinsam ist der Resolver des prüfenden Servers oder ein gemeinsamer DNS-Anbieter</span></span>
+          <span className="past-dur">{duration(seconds)}</span>
+        </summary>
+        <ul className="pasts">{group.members.map((o) => <PastOutage key={key(o)} outage={o} />)}</ul>
+      </details>
+    </li>
+  )
+}
+
 function PastOutage({ outage }: { outage: RecentOutage }) {
   const [causes, setCauses] = useState<OutageCause[] | null | 'loading' | undefined>(undefined)
   const id = `cause-${outage.checkId}-${outage.start}`
@@ -180,6 +199,12 @@ function PastOutage({ outage }: { outage: RecentOutage }) {
   )
 }
 
+/** Singles and groups in one newest-first list; an outage inside a group is not listed again on its own. */
+function pastRows(outages: RecentOutage[], groups: OutageGroup[]): (RecentOutage | OutageGroup)[] {
+  const grouped = new Set(groups.flatMap((g) => g.members.map(key)))
+  return [...outages.filter((o) => !grouped.has(key(o))), ...groups].sort((a, b) => b.start.localeCompare(a.start))
+}
+
 export function Source({ s, checkedAt }: { s: OverviewSource; checkedAt: string }) {
   const age = ageText(s.lastSeenAt, checkedAt)
   return (
@@ -201,7 +226,8 @@ export function OverviewView({ load, onShowDienste, onShowLaufwerke }: { load: L
   }
   if (load.kind === 'unreachable') return <Alert detail={load.detail} checkedAt={load.checkedAt} />
 
-  const { checkedAt, status, counts, incidents, sources, recentOutages } = load.report
+  const report = load.report
+  const { checkedAt, status, counts, incidents, sources, recentOutages } = report
   const needsYou = incidents.filter((i) => i.severity !== 'INFORMATIONAL')
   const notes = incidents.filter((i) => i.severity === 'INFORMATIONAL')
   const v = verdict(status, counts, incidents)
@@ -236,7 +262,9 @@ export function OverviewView({ load, onShowDienste, onShowLaufwerke }: { load: L
         <Lanes lanes={dayLanes(recentOutages, needsYou, checkedAt, laneDays(recentOutages, checkedAt))} checkedAt={checkedAt} />
         {recentOutages.length === 0
           ? <p className="hint quiet">Keine Unterbrechung über der Alarmschwelle.</p>
-          : <ul className="pasts">{recentOutages.map((o) => <PastOutage key={`${o.checkId}-${o.start}`} outage={o} />)}</ul>}
+          : <ul className="pasts">{pastRows(recentOutages, report.outageGroups ?? []).map((r) => 'members' in r
+            ? <PastGroup key={`g-${r.start}`} group={r} checkedAt={checkedAt} />
+            : <PastOutage key={key(r)} outage={r} />)}</ul>}
       </div>
 
       <aside className="lage" aria-label="Lage">

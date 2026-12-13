@@ -218,18 +218,23 @@ public class CheckRepository {
     }
 
     /** Results of enabled checks since {@code from}, in insertion order per check — the series the outage runs need. */
-    public record OverviewResult(long checkId, String name, int failureThreshold, Instant checkedAt, boolean ok) {
+    public record OverviewResult(long checkId, String name, int failureThreshold, Instant checkedAt, boolean ok,
+                                 String url, String error) {
+
+        public OverviewResult(long checkId, String name, int failureThreshold, Instant checkedAt, boolean ok) {
+            this(checkId, name, failureThreshold, checkedAt, ok, null, null);
+        }
     }
 
     public List<OverviewResult> resultsForOverview(Instant from) {
         return jdbc.sql("""
                         with s as (
-                            select r.id, r.check_id, r.checked_at, r.ok,
+                            select r.id, r.check_id, r.checked_at, r.ok, r.error,
                                    lag(r.ok) over (partition by r.check_id order by r.checked_at, r.id) as prev_ok
                             from check_result r
                             where r.checked_at >= :from
                         )
-                        select s.check_id, c.name, c.failure_threshold, s.checked_at, s.ok
+                        select s.check_id, c.name, c.failure_threshold, s.checked_at, s.ok, c.url, s.error
                         from s
                         join http_check c on c.id = s.check_id
                         -- only failures and the first success after one: run boundaries stay exact, the
@@ -239,7 +244,8 @@ public class CheckRepository {
                         """)
                 .param("from", timestamp(from))
                 .query((rs, n) -> new OverviewResult(rs.getLong("check_id"), rs.getString("name"),
-                        rs.getInt("failure_threshold"), nullableInstant(rs, "checked_at"), rs.getBoolean("ok")))
+                        rs.getInt("failure_threshold"), nullableInstant(rs, "checked_at"), rs.getBoolean("ok"),
+                        rs.getString("url"), rs.getString("error")))
                 .list();
     }
 

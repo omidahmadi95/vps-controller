@@ -104,6 +104,18 @@ export interface RecentOutage {
   end: string | null
   durationSeconds: number
   failures: number
+  host?: string | null
+  /** a probe of this run could not resolve the name: it never reached any server */
+  nameResolution?: boolean
+}
+
+/** Outages that share a proven part of their path (today: name resolution across several domains). */
+export interface OutageGroup {
+  kind: 'NAME_RESOLUTION'
+  start: string
+  end: string | null
+  domains: number
+  members: RecentOutage[]
 }
 
 export interface OutageCause {
@@ -123,6 +135,7 @@ export interface OverviewReport {
   incidents: OverviewIncident[]
   sources: OverviewSource[]
   recentOutages: RecentOutage[]
+  outageGroups?: OutageGroup[]
 }
 
 export type MetricKey =

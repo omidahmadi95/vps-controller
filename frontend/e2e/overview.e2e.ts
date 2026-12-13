@@ -223,3 +223,23 @@ test('Übergabe kopieren legt den Vorfall als Text in die Zwischenablage', async
   expect(copied).toContain('HTTP 503 (erwartet 200-399)')
   await expect(page.getByRole('button', { name: 'Übergabe kopieren' })).toBeVisible({ timeout: 5000 })
 })
+
+test('Gemeinsame Ursache: Namensauflösung auf mehreren Domains ist eine Zeile, die Einzelfälle aufklappbar', async ({ page }) => {
+  const o = (id: number, host: string, start: string) => ({ checkId: id, name: host, start, end: '2026-11-27T04:40:00Z', durationSeconds: 300, failures: 3, host, nameResolution: true })
+  const members = [o(1, 'shop.example.org', '2026-11-27T04:34:05Z'), o(2, 'api.example.net', '2026-11-27T04:34:10Z'), o(3, 'docs.example.com', '2026-11-27T04:34:50Z')]
+  const single = { checkId: 4, name: 'mail.example.org', start: '2026-11-26T09:00:00Z', end: '2026-11-26T09:05:00Z', durationSeconds: 300, failures: 3 }
+  const errors = await open(page, { ...reports.calm, recentOutages: [...members, single],
+    outageGroups: [{ kind: 'NAME_RESOLUTION', start: '2026-11-27T04:34:05Z', end: '2026-11-27T04:40:00Z', domains: 3, members }] })
+  const rows = page.locator('ul.pasts').first().locator(':scope > li')
+  await expect(rows).toHaveCount(2)
+  const group = rows.first()
+  await expect(group).toContainText('3 Dienste auf 3 Domains')
+  await expect(group).toContainText('Namensauflösung gescheitert')
+  await expect(group.getByText('api.example.net')).toBeHidden()
+  expect((await group.locator('summary').boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await group.locator('summary').click()
+  await expect(group.getByText('api.example.net')).toBeVisible()
+  await expect(rows.last()).toContainText('mail.example.org')
+  expect(await noHorizontalOverflow(page)).toBe(true)
+  expect(errors).toEqual([])
+})
