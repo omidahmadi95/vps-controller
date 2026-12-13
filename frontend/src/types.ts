@@ -86,6 +86,8 @@ export interface OverviewIncident {
   since: string | null
   detail: string | null
   checkId: number | null
+  /** set only for an alert about one volume */
+  mountpoint?: string | null
 }
 
 export interface OverviewSource {
@@ -160,6 +162,25 @@ export interface Filesystem {
   /** null = the exporter did not say; only true is a finding */
   readonly?: boolean | null
   deviceError?: boolean | null
+}
+
+export interface DirectoryEntry {
+  path: string
+  name: string
+  bytes: number
+  hasChildren: boolean
+}
+
+/** One level of the host's directory-size scan: sizes only, never file names or contents. */
+export interface DirectoryReport {
+  checkedAt: string
+  scannedAt: string | null
+  stale: boolean
+  root: string
+  path: string
+  bytes: number
+  restBytes: number
+  children: DirectoryEntry[]
 }
 
 export interface DockerDiskKind {

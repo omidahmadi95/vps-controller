@@ -161,6 +161,14 @@ Three sources per agent container, compared in `drift/DriftRules` (pure Java, ta
 | Alarmregel veraltet | the rule expects a container that exists nowhere |
 | Nicht im Inventar | the rule knows a container the inventory does not |
 
+## Directory sizes (`GET /api/directories?path=`)
+
+The controller cannot and must not read the host's directories: they hold every project's secrets. Instead
+`deploy/dir-sizes/` installs a systemd timer (every 30 min, idle I/O priority) that writes only `du` sizes below
+`/srv` (four levels, directories of at least 10 MB) to node-exporter's textfile collector as
+`vps_controller_dir_bytes{path=…}`. The API returns one level at a time with the rest that no listed child
+explains; a scan older than 90 minutes is marked stale, none at all is a 503.
+
 ## Deploy artefacts (in the repo, not deployed by it)
 
 - `backend/Dockerfile` – multi-stage, builds the React UI and Spring API together for `linux/amd64`, runs as a

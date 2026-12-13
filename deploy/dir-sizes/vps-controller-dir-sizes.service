@@ -1,0 +1,11 @@
+[Unit]
+Description=Directory sizes for the VPS Controller (node-exporter textfile)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/vps-controller-dir-sizes.sh
+Nice=19
+IOSchedulingClass=idle
+ProtectHome=read-only
+PrivateTmp=true
+NoNewPrivileges=true

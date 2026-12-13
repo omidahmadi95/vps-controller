@@ -73,3 +73,17 @@
   .sys-ranges button { flex: 1; }
   .sys .plot .u-legend { font-size: 12px; }
 }
+/* Ordner: one level of the size scan, rows open the next level */
+.dir-trail { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; margin-bottom: 8px; font-family: var(--mono); font-size: 13px; }
+.dir-trail > * + *:not(.dir-total)::before { content: '/'; color: var(--text-3); padding: 0 4px; }
+.dir-trail button { min-height: 44px; padding: 0 2px; border: 0; background: none; font: inherit; color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.dir-trail [aria-current] { color: var(--text); }
+.dir-total { margin-left: auto; font-weight: 500; }
+.dir-list { list-style: none; margin: 0; padding: 0; }
+.dir-list li { border-top: 1px solid var(--line); }
+.dir-list li > * { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; width: 100%; min-height: 44px; padding: 8px 0; text-align: left; }
+.dir-list button { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.dir-list button:hover .dd-name { text-decoration: underline; text-underline-offset: 3px; }
+.dir-list .cap-bar { grid-column: 1 / -1; width: 100%; }
+.dir-rest .dd-name { font-family: inherit; color: var(--text-2); }
+.sys-host h2 span.warn { color: var(--warn-text); }

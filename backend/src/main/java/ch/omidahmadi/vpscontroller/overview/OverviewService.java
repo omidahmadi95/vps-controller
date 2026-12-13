@@ -161,7 +161,7 @@ public class OverviewService {
                     incidents.add(new Overview.Incident(Overview.Incident.Kind.ALERT,
                             a.critical() ? Overview.Incident.Severity.PROBLEM : Overview.Incident.Severity.UNCERTAIN,
                             a.name(), a.critical() ? "CRITICAL" : "WARNING",
-                            a.critical() ? "Kritischer Alarm" : "Alarm", a.activeAt(), a.summary(), null));
+                            a.critical() ? "Kritischer Alarm" : "Alarm", a.activeAt(), a.summary(), null, a.mountpoint()));
                 }
             }
             return new Overview.Source("alerts", SourceState.OK, SourceState.OK.label(), clock.instant());

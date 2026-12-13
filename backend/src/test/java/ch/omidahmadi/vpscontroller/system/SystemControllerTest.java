@@ -102,4 +102,13 @@ class SystemControllerTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(content().string(not(containsString("10.0.0.9"))));
     }
+
+    @Test
+    void directoriesAnswer404ForAnUnknownPathAnd503WithoutAScan() throws Exception {
+        given(service.directories("/nope")).willThrow(new java.util.NoSuchElementException("Ordner nicht in der Erfassung: /nope"));
+        given(service.directories(null)).willThrow(new java.util.NoSuchElementException("Keine Ordnergrössen erfasst"));
+        mvc.perform(get("/api/directories").param("path", "/nope")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/directories")).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail").value("Keine Ordnergrössen erfasst."));
+    }
 }

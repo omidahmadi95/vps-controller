@@ -196,3 +196,13 @@ test('Navigation ist per Tastatur bedienbar', async ({ page }) => {
   await page.keyboard.press('Enter')
   await expect(page.locator('.page-h h1')).toHaveText('Dienste')
 })
+
+test('Volume-Alarm springt zu Laufwerke', async ({ page }) => {
+  const disk = { kind: 'ALERT', severity: 'UNCERTAIN', name: 'DiskHigh', state: 'WARNING', label: 'Alarm', since: checkedAt, detail: 'Platte über 85 % belegt.', checkId: null, mountpoint: '/' }
+  await page.route('**/api/filesystems', (r) => r.fulfill({ json: { checkedAt, filesystems: [] } }))
+  await page.route('**/api/docker-disk', (r) => r.fulfill({ status: 503, json: { detail: 'aus', checkedAt } }))
+  await page.route('**/api/directories*', (r) => r.fulfill({ status: 503, json: { detail: 'aus', checkedAt } }))
+  await open(page, { ...reports.calm, status: 'UNCERTAIN', counts: { ...reports.calm.counts, uncertain: 1 }, incidents: [disk] })
+  await page.getByRole('button', { name: 'Zu Laufwerke' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Laufwerke' })).toBeVisible()
+})

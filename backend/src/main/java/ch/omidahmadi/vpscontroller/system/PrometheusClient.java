@@ -77,7 +77,7 @@ public class PrometheusClient {
             String target = labels.get("name");
             alerts.add(new PrometheusAlert(name, summary == null || summary.isBlank() ? null : summary.strip(),
                     parseInstant(a.activeAt()), "critical".equals(labels.get("severity")),
-                    target == null || target.isBlank() ? null : target));
+                    target == null || target.isBlank() ? null : target, blankToNull(labels.get("mountpoint"))));
         }
         alerts.sort(Comparator.comparing(PrometheusAlert::activeAt, Comparator.nullsLast(Comparator.naturalOrder())));
         return alerts;
@@ -93,6 +93,10 @@ public class PrometheusClient {
         } catch (DateTimeParseException e) {
             return null;
         }
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s;
     }
 
     /** Grouped host fields; absent, ambiguous, stale and non-finite readings stay unknown. */

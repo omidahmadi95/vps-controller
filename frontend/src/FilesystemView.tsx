@@ -1,5 +1,6 @@
-import type { DockerDiskItem, DockerDiskReport, FilesystemReport, Load } from './types'
-import { clock, daysUntilFull, metricText, pct, sinceText, steadyTrend } from './load'
+import { useEffect, useState } from 'react'
+import type { DirectoryReport, DockerDiskItem, DockerDiskReport, FilesystemReport, Load } from './types'
+import { clock, daysUntilFull, loadDirectories, metricText, pct, sinceText, steadyTrend } from './load'
 import { Alert } from './state'
 import './system.css'
 
@@ -35,6 +36,42 @@ function Top({ title, items, unit }: { title: string; items: DockerDiskItem[]; u
         ))}
       </ol>
     </div>
+  )
+}
+
+/** Where the space below the scanned root goes, one level at a time. Sizes only: the scan never reads files. */
+function DirectoryTree() {
+  const [path, setPath] = useState<string | null>(null)
+  const [load, setLoad] = useState<Load<DirectoryReport>>({ kind: 'loading' })
+  useEffect(() => {
+    let live = true
+    void loadDirectories(path).then((r) => { if (live) setLoad(r) })
+    return () => { live = false }
+  }, [path])
+  if (load.kind === 'loading') return <section className="sys-host" aria-label="Ordner"><h2>Ordner</h2><div className="sys-loading" role="status"><span className="skel" /><span className="sr-only">Wird geladen</span></div></section>
+  if (load.kind === 'unreachable') return <section className="sys-host" aria-labelledby="dir-h"><h2 id="dir-h">Ordner</h2><Alert detail={load.detail} checkedAt={load.checkedAt} /></section>
+  const r = load.report
+  // the trail from the scanned root down to the open directory, each step clickable
+  const steps = r.path.slice(r.root.length).split('/').filter(Boolean)
+    .reduce<string[]>((acc, s) => [...acc, `${acc[acc.length - 1]}/${s}`], [r.root])
+  const share = (b: number) => (r.bytes > 0 ? Math.min(100, (b / r.bytes) * 100) : 0)
+  return (
+    <section className="sys-host dirs" aria-labelledby="dir-h">
+      <h2 id="dir-h">Ordner <span className={r.stale ? 'warn' : undefined}>{r.scannedAt ? `erfasst ${sinceText(r.scannedAt, new Date(r.checkedAt))}` : 'Erfassungszeit unbekannt'}{r.stale && ' · veraltet'}</span></h2>
+      <nav className="dir-trail" aria-label="Pfad">
+        {steps.map((p, i) => i === steps.length - 1
+          ? <span key={p} aria-current="location">{i === 0 ? p : p.slice(p.lastIndexOf('/') + 1)}</span>
+          : <button type="button" key={p} onClick={() => setPath(p)}>{i === 0 ? p : p.slice(p.lastIndexOf('/') + 1)}</button>)}
+        <b className="dir-total">{gb(r.bytes)}</b>
+      </nav>
+      <ul className="dir-list">
+        {r.children.map((c) => {
+          const body = <><span className="dd-name">{c.name}{c.hasChildren && '/'}</span><span className="dd-size">{gb(c.bytes)}</span><span className="cap-bar" aria-hidden="true"><i style={{ width: `${share(c.bytes)}%` }} /></span></>
+          return <li key={c.path}>{c.hasChildren ? <button type="button" onClick={() => setPath(c.path)}>{body}</button> : <div>{body}</div>}</li>
+        })}
+        {r.restBytes > 0 && <li className="dir-rest"><div><span className="dd-name">Dateien und kleine Ordner</span><span className="dd-size">{gb(r.restBytes)}</span><span className="cap-bar" aria-hidden="true"><i style={{ width: `${share(r.restBytes)}%` }} /></span></div></li>}
+      </ul>
+    </section>
   )
 }
 
@@ -106,6 +143,7 @@ export function FilesystemView({ load, docker }: { load: Load<FilesystemReport>;
             </section>
           ))}
       {docker && <DockerDisk load={docker} />}
+      <DirectoryTree />
     </div>
   )
 }

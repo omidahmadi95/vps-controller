@@ -234,6 +234,13 @@ test('Stacks: ein Container-Name ergibt einen Stack, der schlechteste Zustand ö
   expect(await noHorizontalOverflow(page)).toBe(true)
   expect(errors).toEqual([])
 })
+// Synthetic size scan below /data: apps opens a level, www has nothing listed below it.
+const dirs = (path: string | null) => path === '/data/apps'
+  ? { checkedAt, scannedAt: checkedAt, stale: false, root: '/data', path: '/data/apps', bytes: 30e9, restBytes: 1e9, children: [
+    { path: '/data/apps/billing', name: 'billing', bytes: 29e9, hasChildren: false }] }
+  : { checkedAt, scannedAt: '2026-11-28T06:00:00Z', stale: true, root: '/data', path: '/data', bytes: 32e9, restBytes: 0.5e9, children: [
+    { path: '/data/apps', name: 'apps', bytes: 30e9, hasChildren: true }, { path: '/data/www', name: 'www', bytes: 1.5e9, hasChildren: false }] }
+
 // Synthetic /api/docker-disk: images 35 GB (5 GB unused), volumes 5 GB, no build cache recorded.
 const dockerDisk = { measuredAt: checkedAt, kinds: [
   { key: 'images', count: 45, active: 41, sizeBytes: 35e9, reclaimableBytes: 5e9 },
@@ -252,6 +259,7 @@ test('Laufwerke: belegt von gesamt, Prognose nur bei schrumpfendem Platz, unbeka
     { mountpoint: '/data', sizeBytes: 50e9, availBytes: null, inodesUsedPercent: null, availBytesPerDay: null, readonly: true },
   ] } }))
   await page.route('**/api/docker-disk', (r) => r.fulfill({ json: dockerDisk }))
+  await page.route('**/api/directories*', (r) => r.fulfill({ json: dirs(new URL(r.request().url()).searchParams.get('path')) }))
   await nav(page, 'Laufwerke').click()
   await expect(page.getByRole('heading', { level: 1, name: 'Laufwerke' })).toBeVisible()
   const row = (m: string) => page.locator('.fs-list > div').filter({ has: page.locator('.fs-mount', { hasText: new RegExp(`^${m}$`) }) })
@@ -272,6 +280,17 @@ test('Laufwerke: belegt von gesamt, Prognose nur bei schrumpfendem Platz, unbeka
   await expect(row('Build-Cache')).toHaveCount(0)
   await expect(dd.locator('.dd-top').first().locator('li').first()).toContainText('billing:2')
   await expect(dd.locator('.dd-top').last().locator('li').nth(1)).toContainText('unbenutzt')
+  // Ordner: the stale scan says so, a row with children opens the next level, the trail leads back
+  const tree = page.locator('section.dirs')
+  await expect(tree.locator('h2')).toContainText('veraltet')
+  await expect(tree.locator('.dir-list li')).toHaveCount(3)
+  await expect(tree.locator('.dir-rest')).toContainText('500 MB')
+  await expect(tree.locator('.dir-list li').nth(1).locator('button')).toHaveCount(0)
+  await tree.getByRole('button', { name: /apps\// }).click()
+  await expect(tree.locator('[aria-current=location]')).toHaveText('apps')
+  await expect(tree.locator('.dir-list li').first()).toContainText('billing')
+  await tree.getByRole('button', { name: '/data' }).click()
+  await expect(tree.locator('[aria-current=location]')).toHaveText('/data')
   await expect(dd.locator('.dd-top').last().locator('li').last()).toContainText(`anonym ${'ab'.repeat(6)}< 1 MB`)
   expect(await noHorizontalOverflow(page)).toBe(true)
   expect(errors).toEqual([])
@@ -282,6 +301,7 @@ test('Laufwerke: Docker nicht lesbar ist ein Hinweis, die Laufwerke bleiben', as
   await page.route('**/api/filesystems', (r) => r.fulfill({ json: { checkedAt, filesystems: [
     { mountpoint: '/', sizeBytes: 100e9, availBytes: 10e9, inodesUsedPercent: 15, availBytesPerDay: null },
   ] } }))
+  await page.route('**/api/directories*', (r) => r.fulfill({ json: dirs(null) }))
   await page.route('**/api/docker-disk', (r) => r.fulfill({ status: 503, json: { detail: 'Docker-Speicherbelegung nicht lesbar: 403', checkedAt } }))
   await nav(page, 'Laufwerke').click()
   await expect(page.locator('.fs-mount', { hasText: /^\/$/ })).toBeVisible()

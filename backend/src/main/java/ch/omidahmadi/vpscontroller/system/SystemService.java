@@ -145,6 +145,22 @@ public class SystemService {
         return new FilesystemReport(now, list);
     }
 
+    static final String DIRECTORIES = "label_replace(vps_controller_dir_bytes, \"host_field\", \"dir|$1\", \"path\", \"(.+)\")"
+            + " or label_replace(vps_controller_dir_scan_timestamp_seconds, \"host_field\", \"scan\", \"__name__\", \".*\")";
+
+    public Directories.DirectoryReport directories(String path) {
+        Instant now = clock.instant();
+        Map<String, Double> v = client.querySnapshot(DIRECTORIES, Instant.ofEpochSecond(now.getEpochSecond()));
+        Map<String, Double> sizes = new java.util.HashMap<>();
+        v.forEach((k, bytes) -> {
+            if (k.startsWith("dir|")) {
+                sizes.put(k.substring(4), bytes);
+            }
+        });
+        Double scan = v.get("scan");
+        return Directories.level(sizes, path, scan == null ? null : Instant.ofEpochSecond(scan.longValue()), now);
+    }
+
     /** A missing gauge is unknown (null), not "fine". */
     private static Boolean flag(Double v) {
         return v == null ? null : v != 0;

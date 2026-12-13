@@ -1,0 +1,10 @@
+[Unit]
+Description=Directory sizes for the VPS Controller every 30 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=30min
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

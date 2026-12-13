@@ -1,4 +1,4 @@
-import type { OutageCause, CheckHistory, DockerDiskReport, DriftReport, FilesystemReport, ChecksReport, ContainerReport, ContainerView, HistoryBucket, HostSnapshot, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemRange, SystemReport } from './types'
+import type { OutageCause, CheckHistory, DirectoryReport, DockerDiskReport, DriftReport, FilesystemReport, ChecksReport, ContainerReport, ContainerView, HistoryBucket, HostSnapshot, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemRange, SystemReport } from './types'
 
 /** Any answer that is not the expected report counts as unreachable — never a silent empty list. */
 async function loadReport<T>(
@@ -64,6 +64,13 @@ export const loadFilesystems = (fetchFn: typeof fetch = fetch): Promise<Load<Fil
 
 const isItem = (i: unknown) => !!i && typeof (i as Record<string, unknown>).name === 'string'
   && typeof (i as Record<string, unknown>).sizeBytes === 'number' && typeof (i as Record<string, unknown>).users === 'number'
+
+export const loadDirectories = (path: string | null, fetchFn: typeof fetch = fetch): Promise<Load<DirectoryReport>> =>
+  loadReport<DirectoryReport>(`/api/directories${path ? `?${new URLSearchParams({ path })}` : ''}`,
+    (b) => typeof b.path === 'string' && typeof b.root === 'string' && typeof b.bytes === 'number'
+      && typeof b.restBytes === 'number' && Array.isArray(b.children)
+      && b.children.every((c) => !!c && typeof c.path === 'string' && typeof c.name === 'string' && typeof c.bytes === 'number'),
+    fetchFn)
 
 export const loadDockerDisk = (fetchFn: typeof fetch = fetch): Promise<Load<DockerDiskReport>> =>
   loadReport<DockerDiskReport>('/api/docker-disk', (b) => typeof b.measuredAt === 'string' && Array.isArray(b.kinds)

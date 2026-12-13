@@ -149,7 +149,7 @@ export default function App() {
           </button>
         </div>
 
-        {tab === 'schichtbuch' ? <OverviewView load={overview} onShowDienste={() => setTab('dienste')} />
+        {tab === 'schichtbuch' ? <OverviewView load={overview} onShowDienste={() => setTab('dienste')} onShowLaufwerke={() => setTab('laufwerke')} />
           : tab === 'dienste' ? (
             <>
               <ChecksView load={checks} history={history} />

@@ -255,6 +255,7 @@ class OverviewServiceTest {
             assertThat(i.name()).isEqualTo("AgentContainerDown");
             assertThat(i.detail()).isEqualTo("Agent-Container laeuft nicht.");
             assertThat(i.since()).isEqualTo(NOW.minusSeconds(3600));
+            assertThat(i.mountpoint()).isNull();
         });
         assertThat(o.sources()).anySatisfy(src -> {
             assertThat(src.name()).isEqualTo("alerts");
@@ -364,5 +365,13 @@ class OverviewServiceTest {
             assertThat(src.name()).isEqualTo("alerts");
             assertThat(src.state()).isEqualTo(SourceState.NOT_CONFIGURED);
         });
+    }
+
+    @Test
+    void aVolumeAlertCarriesItsMountpointSoTheLogCanPointAtTheVolume() {
+        given(prometheus.alerts()).willReturn(List.of(new PrometheusAlert("DiskHigh", "Platte voll.",
+                NOW.minusSeconds(60), false, null, "/")));
+        assertThat(service.overview().incidents()).singleElement()
+                .satisfies(i -> assertThat(i.mountpoint()).isEqualTo("/"));
     }
 }

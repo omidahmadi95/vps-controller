@@ -59,7 +59,7 @@ const INCIDENT_ICON: Record<IncidentSeverity, LucideIcon> = {
 }
 
 
-function IncidentCard({ inc, checkedAt, onShowDienste }: { inc: OverviewIncident; checkedAt: string; onShowDienste: () => void }) {
+function IncidentCard({ inc, checkedAt, onShowDienste, onShowLaufwerke }: { inc: OverviewIncident; checkedAt: string; onShowDienste: () => void; onShowLaufwerke?: () => void }) {
   const tone = INCIDENT_TONE[inc.severity]
   const Icon = INCIDENT_ICON[inc.severity]
   const id = `inc-${inc.kind}-${inc.name}`.replace(/[^a-zA-Z0-9-]/g, '-')
@@ -100,6 +100,9 @@ function IncidentCard({ inc, checkedAt, onShowDienste }: { inc: OverviewIncident
                 )}
                 {inc.kind === 'CHECK' && (
                   <button type="button" className="btn" onClick={onShowDienste}>Zum Dienst</button>
+                )}
+                {inc.mountpoint && onShowLaufwerke && (
+                  <button type="button" className="btn" onClick={onShowLaufwerke}>Zu Laufwerke</button>
                 )}
                 {inc.kind === 'SOURCE' && <span className="hint">{inc.state === 'UNREACHABLE' ? 'Die Quelle antwortet nicht.' : 'Die Quelle liefert keinen aktuellen Zustand.'} Andere Teile dieser Ansicht können veraltet sein.</span>}
               </div>
@@ -159,7 +162,7 @@ export function Source({ s, checkedAt }: { s: OverviewSource; checkedAt: string 
   )
 }
 
-export function OverviewView({ load, onShowDienste }: { load: Load<OverviewReport>; onShowDienste: () => void }) {
+export function OverviewView({ load, onShowDienste, onShowLaufwerke }: { load: Load<OverviewReport>; onShowDienste: () => void; onShowLaufwerke?: () => void }) {
   if (load.kind === 'loading') {
     return (
       <div>
@@ -202,7 +205,7 @@ export function OverviewView({ load, onShowDienste }: { load: Load<OverviewRepor
         </div>
 
         {incidents.map((inc) => (
-          <IncidentCard key={`${inc.kind}-${inc.name}`} inc={inc} checkedAt={checkedAt} onShowDienste={onShowDienste} />
+          <IncidentCard key={`${inc.kind}-${inc.name}`} inc={inc} checkedAt={checkedAt} onShowDienste={onShowDienste} onShowLaufwerke={onShowLaufwerke} />
         ))}
 
         <h2 className="sec">Letzte sieben Tage</h2>

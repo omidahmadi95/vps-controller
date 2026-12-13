@@ -16,7 +16,13 @@ public record Overview(Instant checkedAt, OverviewStatus status, Counts counts, 
 
     /** One thing that needs attention. {@code checkId} is null unless {@code kind} is CHECK. */
     public record Incident(Kind kind, Severity severity, String name, String state, String label, Instant since,
-                           String detail, Long checkId) {
+                           String detail, Long checkId, String mountpoint) {
+
+        /** {@code mountpoint} is set only for an alert about one volume. */
+        public Incident(Kind kind, Severity severity, String name, String state, String label, Instant since,
+                        String detail, Long checkId) {
+            this(kind, severity, name, state, label, since, detail, checkId, null);
+        }
 
         public enum Kind {
             CHECK, CONTAINER, SOURCE, ALERT

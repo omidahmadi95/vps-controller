@@ -184,7 +184,7 @@ class PrometheusClientTest {
         server.expect(requestTo(startsWith("http://prom/api/v1/alerts"))).andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess("""
                         {"status":"success","data":{"alerts":[
-                          {"labels":{"alertname":"HostDiskHigh","severity":"warning"},
+                          {"labels":{"alertname":"HostDiskHigh","severity":"warning","mountpoint":"/"},
                            "annotations":{"summary":"Platte über 85 % belegt."},
                            "state":"firing","activeAt":"2026-12-11T21:40:00.123Z"},
                           {"labels":{"alertname":"AgentContainerDown","severity":"critical","name":"agent-reporting"},
@@ -208,6 +208,8 @@ class PrometheusClientTest {
         // no name label: the alert watches no single object, and guessing one would be wrong
         assertThat(alerts.get(1).target()).isNull();
         assertThat(alerts.get(1).activeAt()).isEqualTo(Instant.parse("2026-12-11T21:40:00.123Z"));
+        assertThat(alerts.get(1).mountpoint()).isEqualTo("/");
+        assertThat(alerts.get(0).mountpoint()).isNull();
     }
 
     @Test

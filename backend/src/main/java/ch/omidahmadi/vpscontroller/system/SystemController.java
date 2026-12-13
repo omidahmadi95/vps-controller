@@ -40,6 +40,23 @@ public class SystemController {
         return service.filesystems();
     }
 
+    /** Directory sizes from the host scan; one level per request, the path as the scan wrote it. */
+    @GetMapping("/directories")
+    public Directories.DirectoryReport directories(@RequestParam(required = false) String path) {
+        return service.directories(path);
+    }
+
+    /** No scan at all is 503 (nothing to show), an unknown path 404. */
+    @ExceptionHandler(java.util.NoSuchElementException.class)
+    ProblemDetail noDirectory(java.util.NoSuchElementException e) {
+        boolean none = e.getMessage() != null && e.getMessage().startsWith("Keine");
+        ProblemDetail p = ProblemDetail.forStatusAndDetail(none ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.NOT_FOUND,
+                e.getMessage() + ".");
+        p.setTitle(none ? "Nicht erreichbar" : "Nicht gefunden");
+        p.setProperty("checkedAt", Instant.now());
+        return p;
+    }
+
     /** 503 with a fixed text: the cause may name the internal Prometheus URL, so it goes to the log only. */
     @ExceptionHandler(MetricsUnavailableException.class)
     ProblemDetail unavailable(MetricsUnavailableException e) {
