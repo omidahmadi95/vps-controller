@@ -280,6 +280,37 @@ public class CheckRepository {
                 .list();
     }
 
+    /**
+     * Median response time of the successful probes in the hour before {@code start} and in the 24 hours before
+     * that hour: was the service already slowing down before it failed?
+     */
+    public record LatencyBefore(Long hourMs, int hourSamples, Long baselineMs) {
+
+        /** Twice the usual and at least 100 ms more, from at least three probes: a slowdown, not jitter. */
+        public boolean slower() {
+            return hourMs != null && baselineMs != null && hourSamples >= 3
+                    && hourMs >= 2 * baselineMs && hourMs - baselineMs >= 100;
+        }
+    }
+
+    public LatencyBefore latencyBefore(long checkId, Instant start) {
+        Instant hour = start.minus(java.time.Duration.ofHours(1));
+        return jdbc.sql("""
+                        select round(percentile_cont(0.5) within group (order by latency_ms)
+                                   filter (where checked_at >= :hour))::bigint as hour_ms,
+                               count(*) filter (where checked_at >= :hour) as hour_n,
+                               round(percentile_cont(0.5) within group (order by latency_ms)
+                                   filter (where checked_at < :hour))::bigint as base_ms
+                        from check_result
+                        where check_id = :id and ok and latency_ms is not null
+                          and checked_at >= :base and checked_at < :start
+                        """)
+                .param("id", checkId).param("hour", timestamp(hour)).param("start", timestamp(start))
+                .param("base", timestamp(hour.minus(java.time.Duration.ofHours(24))))
+                .query((rs, n) -> new LatencyBefore(nullableLong(rs, "hour_ms"), rs.getInt("hour_n"), nullableLong(rs, "base_ms")))
+                .single();
+    }
+
     // --- mapping -----------------------------------------------------------
 
     private static CheckDefinition definition(ResultSet rs) throws SQLException {

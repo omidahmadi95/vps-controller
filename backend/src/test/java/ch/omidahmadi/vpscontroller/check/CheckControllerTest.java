@@ -105,6 +105,7 @@ class CheckControllerTest {
         given(repository.causes(3, from, FIXED)).willReturn(List.of(
                 new CheckRepository.Cause(502, "HTTP 502 (erwartet 200-399)", 4, from, from.plusSeconds(120)),
                 new CheckRepository.Cause(null, null, 1, from.plusSeconds(150), from.plusSeconds(150))));
+        given(repository.latencyBefore(3, from)).willReturn(new CheckRepository.LatencyBefore(820L, 12, 110L));
 
         mvc.perform(get("/api/checks/3/outage").param("from", from.toString()))
                 .andExpect(status().isOk())
@@ -112,7 +113,10 @@ class CheckControllerTest {
                 .andExpect(jsonPath("$.causes[0].hint").value("Proxy erreicht den Dienst dahinter nicht"))
                 .andExpect(jsonPath("$.causes[0].count").value(4))
                 .andExpect(jsonPath("$.causes[1].message").value("Fehlgeschlagen"))
-                .andExpect(jsonPath("$.causes[1].hint").isEmpty());
+                .andExpect(jsonPath("$.causes[1].hint").isEmpty())
+                .andExpect(jsonPath("$.before.hourMs").value(820))
+                .andExpect(jsonPath("$.before.baselineMs").value(110))
+                .andExpect(jsonPath("$.before.slower").value(true));
     }
 
     @Test

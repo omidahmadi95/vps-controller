@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import { handoffText, dayLanes, daysUntilFull, loadFilesystems, steadyTrend, metricReference, metricStats, chartTime, ageText, bucketClass, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
+import { latencyText, handoffText, dayLanes, daysUntilFull, loadFilesystems, steadyTrend, metricReference, metricStats, chartTime, ageText, bucketClass, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
 import { Readout } from './state'
 import { ChecksView } from './ChecksView'
 import { ContainersView } from './ContainersView'
@@ -550,5 +550,14 @@ describe('handoffText', () => {
     ].join('\n'))
     expect(handoffText({ kind: 'CHECK', severity: 'PROBLEM', name: 'Shop', state: 'DOWN', label: 'Ausgefallen', since: null, detail: null, checkId: 1 }, now))
       .toBe('VPS Controller, Stand 13.12. 12:24\nShop: Ausgefallen\nBitte prüfen und beheben.')
+  })
+})
+describe('latencyText', () => {
+  it('says slower only when the backend judged it so, and nothing without a probe', () => {
+    expect(latencyText({ hourMs: 820, baselineMs: 110, slower: true })).toBe('Schon davor langsamer: 820 ms in der Stunde davor, sonst 110 ms')
+    expect(latencyText({ hourMs: 130, baselineMs: 110, slower: false })).toBe('Davor unauffällig: 130 ms in der Stunde davor, sonst 110 ms')
+    expect(latencyText({ hourMs: 130, baselineMs: null, slower: false })).toBe('Antwortzeit: 130 ms in der Stunde davor')
+    expect(latencyText({ hourMs: null, baselineMs: 110, slower: false })).toBeNull()
+    expect(latencyText(null)).toBeNull()
   })
 })

@@ -118,6 +118,14 @@ export interface OutageGroup {
   members: RecentOutage[]
 }
 
+/** Median response time of the successful probes in the hour before an outage and in the day before that hour. */
+export interface LatencyBefore {
+  hourMs: number | null
+  baselineMs: number | null
+  /** true only when the backend judged it a real slowdown, not jitter */
+  slower: boolean
+}
+
 export interface OutageCause {
   statusCode: number | null
   message: string

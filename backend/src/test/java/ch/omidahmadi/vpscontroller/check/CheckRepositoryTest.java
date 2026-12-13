@@ -251,4 +251,32 @@ class CheckRepositoryTest {
                 new CheckRepository.Cause(502, "HTTP 502 (erwartet 200-399)", 2, NOW.minusSeconds(400), NOW.minusSeconds(200)),
                 new CheckRepository.Cause(null, "Zeitüberschreitung nach 10 s", 1, NOW.minusSeconds(300), NOW.minusSeconds(300)));
     }
+
+    @Test
+    void latencyBeforeComparesTheLastHourWithTheDayBeforeIt() {
+        repository.sync(List.of(spec("Shop", "https://shop.example.org/health")), NOW);
+        long id = idOf("Shop");
+        for (long m : new long[] {50, 40, 30}) {      // last hour: slow
+            repository.insertResult(id, NOW.minusSeconds(m * 60), new ProbeResult(true, 200, 900L, null));
+        }
+        repository.insertResult(id, NOW.minusSeconds(20 * 60), new ProbeResult(false, 502, 5L, "HTTP 502"));
+        for (long h : new long[] {2, 5, 9}) {         // the day before: fast
+            repository.insertResult(id, NOW.minusSeconds(h * 3600), new ProbeResult(true, 200, 100L, null));
+        }
+        repository.insertResult(id, NOW.minusSeconds(30 * 3600), new ProbeResult(true, 200, 5000L, null));   // too old
+
+        var before = repository.latencyBefore(id, NOW);
+        assertThat(before).isEqualTo(new CheckRepository.LatencyBefore(900L, 3, 100L));
+        assertThat(before.slower()).isTrue();
+        assertThat(repository.latencyBefore(id, NOW.minusSeconds(40 * 3600))).isEqualTo(new CheckRepository.LatencyBefore(null, 0, null));
+    }
+
+    @Test
+    void aSlowdownNeedsTwiceTheUsualAHundredMillisecondsAndThreeProbes() {
+        assertThat(new CheckRepository.LatencyBefore(250L, 3, 100L).slower()).isTrue();
+        assertThat(new CheckRepository.LatencyBefore(190L, 3, 100L).slower()).isFalse();   // under twice
+        assertThat(new CheckRepository.LatencyBefore(60L, 3, 20L).slower()).isFalse();     // jitter on a fast service
+        assertThat(new CheckRepository.LatencyBefore(900L, 2, 100L).slower()).isFalse();   // too few probes
+        assertThat(new CheckRepository.LatencyBefore(900L, 3, null).slower()).isFalse();
+    }
 }

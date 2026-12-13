@@ -154,8 +154,11 @@ Persist and explain state transitions, outage duration and relevant technical co
   DNS provider, not at the services. Simultaneity alone never groups; the real 9-service drop on 2026-12-09 was
   exactly this case.
 - Every open incident can be copied as a plain-text handoff for the operator.
-- Open: the response-time series around an outage, and container transitions (Docker keeps no history the
-  controller could read; that needs its own record).
+- The cause also says whether the service was already slowing down: the median response time of the successful
+  probes in the hour before the outage against the 24 hours before that. "Slower" needs twice the usual, at least
+  100 ms more and three probes, so jitter on a fast service is not called a slowdown.
+- Not in this phase: container transitions. Docker keeps no history the controller could read; that needs its own
+  recorder and is a decision of its own.
 
 ## Phase 5 — Private device access (planned)
 

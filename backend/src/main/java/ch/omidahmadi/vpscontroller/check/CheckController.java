@@ -34,7 +34,11 @@ public class CheckController {
     public record CauseView(Integer statusCode, String message, String hint, int count, Instant first, Instant last) {
     }
 
-    public record OutageView(long checkId, Instant from, Instant to, List<CauseView> causes) {
+    /** Median response time before the outage; {@code slower} only when the evidence shows a real slowdown. */
+    public record LatencyView(Long hourMs, Long baselineMs, boolean slower) {
+    }
+
+    public record OutageView(long checkId, Instant from, Instant to, List<CauseView> causes, LatencyView before) {
     }
 
     public record HistoryView(long checkId, Instant from, Instant to, List<BucketView> buckets) {
@@ -75,7 +79,8 @@ public class CheckController {
                 .map(c -> new CauseView(c.statusCode(), c.error() == null ? "Fehlgeschlagen" : c.error(),
                         FailureHint.of(c.statusCode(), c.error()), c.count(), c.first(), c.last()))
                 .toList();
-        return new OutageView(id, from, end, causes);
+        CheckRepository.LatencyBefore b = repository.latencyBefore(id, from);
+        return new OutageView(id, from, end, causes, new LatencyView(b.hourMs(), b.baselineMs(), b.slower()));
     }
 
     @GetMapping("/checks/{id}/history")

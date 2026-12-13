@@ -104,7 +104,7 @@ test('Vergangener Ausfall: Ursache auf Klick, mit Deutung und Zeitraum', async (
     return r.fulfill({ json: { checkId: 7, from: '2026-11-27T04:33:54Z', to: '2026-11-27T04:35:55Z', causes: [
       { statusCode: 502, message: 'HTTP 502 (erwartet 200-399)', hint: 'Proxy erreicht den Dienst dahinter nicht', count: 3, first: '2026-11-27T04:33:54Z', last: '2026-11-27T04:34:54Z' },
       { statusCode: null, message: 'Zeitüberschreitung nach 10 s', hint: null, count: 1, first: '2026-11-27T04:35:24Z', last: '2026-11-27T04:35:24Z' },
-    ] } })
+    ], before: { hourMs: 820, baselineMs: 110, slower: true } } })
   })
   const errors = await open(page, { ...reports.calm, recentOutages: reports.problem.recentOutages })
   const button = page.getByRole('button', { name: 'Ursache' })
@@ -116,6 +116,7 @@ test('Vergangener Ausfall: Ursache auf Klick, mit Deutung und Zeitraum', async (
   await expect(causes.first()).toContainText('HTTP 502 (erwartet 200-399)')
   await expect(causes.first()).toContainText('Proxy erreicht den Dienst dahinter nicht')
   await expect(causes.first()).toContainText('3×')
+  await expect(page.locator('.cause-before')).toHaveText('Schon davor langsamer: 820 ms in der Stunde davor, sonst 110 ms')
   expect(asked).toContain('from=2026-11-27T04%3A33%3A54Z')
   expect(asked).toContain('to=2026-11-27T04%3A35%3A55Z')
   await button.click()

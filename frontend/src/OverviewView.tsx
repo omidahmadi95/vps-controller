@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { CircleCheck, CircleHelp, Clock, Copy, ExternalLink, TriangleAlert, type LucideIcon } from 'lucide-react'
-import type { IncidentSeverity, Load, OverviewIncident, OverviewReport, OverviewSource, OutageCause, OutageGroup, RecentOutage } from './types'
-import { ageText, clock, dayLanes, duration, handoffText, hhmm, loadOutage, sinceDuration } from './load'
+import type { IncidentSeverity, Load, OverviewIncident, OverviewReport, OverviewSource, OutageGroup, RecentOutage } from './types'
+import { ageText, clock, dayLanes, duration, handoffText, hhmm, latencyText, loadOutage, sinceDuration } from './load'
 import type { Lane } from './load'
 import { portainerContainerUrl } from './config'
 import { Alert } from './state'
@@ -169,31 +169,34 @@ function PastGroup({ group, checkedAt }: { group: OutageGroup; checkedAt: string
 }
 
 function PastOutage({ outage }: { outage: RecentOutage }) {
-  const [causes, setCauses] = useState<OutageCause[] | null | 'loading' | undefined>(undefined)
+  const [detail, setDetail] = useState<Awaited<ReturnType<typeof loadOutage>> | 'loading' | undefined>(undefined)
   const id = `cause-${outage.checkId}-${outage.start}`
   const toggle = () => {
-    if (causes !== undefined) return setCauses(undefined)
-    setCauses('loading')
-    void loadOutage(outage).then(setCauses)
+    if (detail !== undefined) return setDetail(undefined)
+    setDetail('loading')
+    void loadOutage(outage).then(setDetail)
   }
   return (
     <li className="past">
       <time dateTime={outage.start}>{stamp(outage.start)}</time>
       <span><b>{outage.name}</b> <span className="hint">{outage.failures} fehlgeschlagene {outage.failures === 1 ? 'Prüfung' : 'Prüfungen'} · {outage.end ? `erholt ${hhmm(outage.end)}` : 'offen'}</span></span>
       <span className="past-dur">{duration(outage.durationSeconds)}</span>
-      <button type="button" className="cause-btn" aria-expanded={causes !== undefined} aria-controls={id} onClick={toggle}>Ursache</button>
-      {causes !== undefined && (
+      <button type="button" className="cause-btn" aria-expanded={detail !== undefined} aria-controls={id} onClick={toggle}>Ursache</button>
+      {detail !== undefined && (
         <div id={id} className="causes" aria-live="polite">
-          {causes === 'loading' ? <span className="hint">Lädt …</span>
-            : causes === null ? <span className="hint">Ursache nicht abrufbar</span>
-              : causes.length === 0 ? <span className="hint">Keine Fehlermeldung gespeichert</span>
-                : <ul>{causes.map((c) => (
-                  <li key={`${c.message}-${c.first}`}>
-                    <span className="mono">{c.message}</span>
-                    {c.hint && <span className="cause-hint">{c.hint}</span>}
-                    <span className="cause-n">{c.count}× · {c.first === c.last ? hhmm(c.first) : `${hhmm(c.first)}–${hhmm(c.last)}`}</span>
-                  </li>
-                ))}</ul>}
+          {detail === 'loading' ? <span className="hint">Lädt …</span>
+            : detail === null ? <span className="hint">Ursache nicht abrufbar</span>
+              : <>
+                {detail.causes.length === 0 ? <span className="hint">Keine Fehlermeldung gespeichert</span>
+                  : <ul>{detail.causes.map((c) => (
+                    <li key={`${c.message}-${c.first}`}>
+                      <span className="mono">{c.message}</span>
+                      {c.hint && <span className="cause-hint">{c.hint}</span>}
+                      <span className="cause-n">{c.count}× · {c.first === c.last ? hhmm(c.first) : `${hhmm(c.first)}–${hhmm(c.last)}`}</span>
+                    </li>
+                  ))}</ul>}
+                {latencyText(detail.before) && <p className={`cause-before${detail.before?.slower ? ' slower' : ''}`}>{latencyText(detail.before)}</p>}
+              </>}
         </div>
       )}
     </li>

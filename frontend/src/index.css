@@ -211,6 +211,8 @@ h2.sec { margin: 28px 0 8px; font-size: 13px; font-weight: 500; color: var(--tex
 .causes li { display: grid; gap: 0 12px; grid-template-columns: minmax(0, 1fr) auto; padding: 6px 10px; border-left: 2px solid var(--line); }
 .causes .mono { overflow-wrap: anywhere; }
 .cause-hint { grid-column: 1; color: var(--text-2); }
+.cause-before { margin: 6px 0 0; padding-left: 12px; color: var(--text-2); }
+.cause-before.slower { color: var(--text); text-decoration: underline 2px var(--warn-dot); text-underline-offset: 4px; }
 .cause-n { grid-column: 2; grid-row: 1; font-family: var(--mono); font-size: 12px; color: var(--text-3); white-space: nowrap; }
 @media (max-width: 640px) {
   .causes li { grid-template-columns: minmax(0, 1fr); }
