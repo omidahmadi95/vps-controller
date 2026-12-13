@@ -47,7 +47,7 @@ export function TimeChart({ name, metric, points, top, range = '24h', checkedAt 
     const make = (width: number) => new uPlot({
       width,
       height: 260,
-      padding: [12, 8, 0, 0],
+      padding: [12, 24, 0, 0], // room for the last time label, which centres on the right edge
       cursor: { y: false, points: { size: 6 } },
       legend: { live: true },
       scales: { y: { range: [0, top] }, ...(checkedAt ? { x: { min: Date.parse(checkedAt) / 1000 - RANGE_SECONDS[range], max: Date.parse(checkedAt) / 1000 } } : {}) },

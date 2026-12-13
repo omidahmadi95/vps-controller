@@ -88,7 +88,7 @@ export function ChecksView({ load, history }: { load: Load<ChecksReport>; histor
                   <span className="name">
                     <span className="title" title={c.url}>{c.name}</span>
                     <span className="hostname col-host">{hostOf(c.url)}</span>
-                    {c.lastError && <span className="err">{c.lastError}</span>}
+                    {c.lastError && <span className={c.state === 'PAUSED' ? 'hint' : 'err'}>{c.lastError}</span>}
                   </span>
                 </td>
                 <td className="num col-uptime" data-label="Verfügbarkeit 24 h">{pct(c.uptime24h)}</td>

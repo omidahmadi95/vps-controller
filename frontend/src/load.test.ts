@@ -462,6 +462,8 @@ describe('SystemView', () => {
     expect(html).toContain('Disk frei (/)')
     expect(html).toContain('12,3 GB')
     expect(html).toContain('0,42')
+    // fresh tiles carry no time of their own: the toolbar already names the query time
+    expect(html).not.toContain('class="at"')
     // uPlot draws on a canvas in the browser; the caption is what a screen reader gets, so it must stay exact
     expect(html).toContain('CPU belegt, letzte 24 Stunden: tiefster Wert 0,0 %, höchster 31,5 %')
     expect(html).toContain('sr-only')

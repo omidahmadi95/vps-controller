@@ -138,10 +138,9 @@ test('Veraltete Erwartung: sichtbar als Hinweis, nicht als Vorfall', async ({ pa
   await expect(page.locator('.verdict')).not.toHaveClass(/problem/)
   // still in the log, so the stale rule stays visible
   await expect(page.getByText('Erwartung veraltet').first()).toBeVisible()
-  const notes = page.locator('aside.lage section', { hasText: 'Hinweise' })
-  await expect(notes).toContainText('AgentContainerDown')
-  // and never in the list of things that are not in order
-  await expect(page.locator('aside.lage section', { hasText: 'Nicht in Ordnung' })).toHaveCount(0)
+  await expect(page.locator('.note')).toContainText('AgentContainerDown')
+  // and never among the open incidents
+  await expect(page.locator('.inc')).toHaveCount(0)
   expect(errors).toEqual([])
 })
 
@@ -181,7 +180,7 @@ test('Docker weg: unklar statt ruhig', async ({ page }) => {
   const errors = await open(page, reports.dockerGone)
   await expect(page.getByRole('heading', { name: '1 Quelle ist unklar' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Ruhige Schicht' })).toHaveCount(0)
-  await expect(page.locator('.notok').getByText('Nicht erreichbar')).toBeVisible()
+  await expect(page.locator('.inc').getByText('Nicht erreichbar')).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -241,5 +240,12 @@ test('Gemeinsame Ursache: Namensauflösung auf mehreren Domains ist eine Zeile, 
   await expect(group.getByText('api.example.net')).toBeVisible()
   await expect(rows.last()).toContainText('mail.example.org')
   expect(await noHorizontalOverflow(page)).toBe(true)
+  expect(errors).toEqual([])
+})
+
+test('Die Lage-Spalte wiederholt keine Vorfälle, die schon im Schichtbuch stehen', async ({ page }) => {
+  const errors = await open(page, reports.problem)
+  const name = reports.problem.incidents[0].name
+  await expect(page.getByText(name, { exact: true }).filter({ visible: true })).toHaveCount(1)
   expect(errors).toEqual([])
 })

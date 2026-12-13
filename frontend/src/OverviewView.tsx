@@ -160,6 +160,7 @@ function PastGroup({ group, checkedAt }: { group: OutageGroup; checkedAt: string
           <time dateTime={group.start}>{stamp(group.start)}</time>
           <span><b>{group.members.length} Dienste auf {group.domains} Domains</b> <span className="hint">Namensauflösung gescheitert · gemeinsam ist der Resolver des prüfenden Servers oder ein gemeinsamer DNS-Anbieter</span></span>
           <span className="past-dur">{duration(seconds)}</span>
+          <span className="cause-btn">Einzelfälle</span>
         </summary>
         <ul className="pasts">{group.members.map((o) => <PastOutage key={key(o)} outage={o} />)}</ul>
       </details>
@@ -267,8 +268,9 @@ export function OverviewView({ load, onShowDienste, onShowLaufwerke }: { load: L
             : <PastOutage key={key(r)} outage={r} />)}</ul>}
       </div>
 
+      {/* counts and sources only: the open incidents already stand in the log beside it */}
       <aside className="lage" aria-label="Lage">
-        <section>
+        <section className="lage-counts">
           <h2><span>Lage</span><span className="mono" style={{ fontWeight: 400, fontSize: 12 }}>{hhmm(checkedAt)}</span></h2>
           <div className="counts">
             <div><b className={counts.problem > 0 ? 'bad' : ''}>{counts.problem}</b><span>Gestört</span></div>
@@ -277,40 +279,10 @@ export function OverviewView({ load, onShowDienste, onShowLaufwerke }: { load: L
           </div>
         </section>
 
-        {needsYou.length > 0 ? (
-          <section>
-            <h2><span>Nicht in Ordnung</span></h2>
-            <ul className="notok">
-              {needsYou.map((i) => (
-                <li key={`${i.kind}-${i.name}`}>
-                  {i.severity === 'PROBLEM'
-                    ? <TriangleAlert size={16} strokeWidth={1.6} className="bad" aria-hidden="true" />
-                    : <CircleHelp size={16} strokeWidth={1.6} className="warn" aria-hidden="true" />}
-                  <span>{i.name}<small>{i.label}</small></span>
-                  <span className="mono" style={{ color: 'var(--text-3)' }}>{i.since ? sinceDuration(i.since, checkedAt) : '—'}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : (
+        {needsYou.length === 0 && (
           <section>
             <p className="calmline"><CircleCheck size={16} strokeWidth={1.6} aria-hidden="true" />Alles wie vorgesehen</p>
             <p className="hint" style={{ margin: '8px 0 0' }}>{counts.stopped} Container bewusst gestoppt, {counts.paused} Prüfung pausiert.</p>
-          </section>
-        )}
-
-        {notes.length > 0 && (
-          <section>
-            <h2><span>Hinweise</span></h2>
-            <ul className="notok">
-              {notes.map((i) => (
-                <li key={`${i.kind}-${i.name}`}>
-                  <Clock size={16} strokeWidth={1.6} aria-hidden="true" />
-                  <span>{i.name}<small>{i.label}</small></span>
-                  <span className="mono" style={{ color: 'var(--text-3)' }}>{i.since ? sinceDuration(i.since, checkedAt) : '—'}</span>
-                </li>
-              ))}
-            </ul>
           </section>
         )}
 

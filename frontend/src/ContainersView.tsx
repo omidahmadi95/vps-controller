@@ -58,6 +58,7 @@ export function ContainersView({ load }: { load: Load<ContainerReport> }) {
             <summary>
               <span className={`chev`} aria-hidden="true">›</span>
               <b>{stack}</b>
+              <span className="stack-members">{items.map((c) => (c.name.startsWith(stack) ? c.name.slice(stack.length) : c.name).replace(/^[-_]|-\d+$/g, '')).filter(Boolean).join(' · ')}</span>
               <span className={`chip ${s.tone}`}>{s.text}</span>
             </summary>
             <div className="scroll">
