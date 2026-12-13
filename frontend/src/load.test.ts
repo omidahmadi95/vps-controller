@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import { dayLanes, daysUntilFull, loadFilesystems, steadyTrend, metricReference, metricStats, chartTime, ageText, bucketClass, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
+import { handoffText, dayLanes, daysUntilFull, loadFilesystems, steadyTrend, metricReference, metricStats, chartTime, ageText, bucketClass, countBy, dayLabel, duration, groupStacks, hostOf, latest, loadChecks, loadContainers, loadHistory, loadOverview, loadSystem, metricText, overviewCounts, pct, segments, sinceText, stackOf, verdictText } from './load'
 import { Readout } from './state'
 import { ChecksView } from './ChecksView'
 import { ContainersView } from './ContainersView'
@@ -532,5 +532,21 @@ describe('dayLanes', () => {
     expect(lanes[0].segments).toEqual([{ from: 11 / 24 * 100, to: 50, open: false }])
     expect(lanes[6].segments[0].from).toBe(0)
     expect(lanes[6].outages).toBe(0)
+  })
+})
+describe('handoffText', () => {
+  it('carries what, since when, how long and the cause, nothing empty', () => {
+    const now = new Date(2026, 11, 13, 12, 24).toISOString()
+    const text = handoffText({ kind: 'ALERT', severity: 'UNCERTAIN', name: 'DiskHigh', state: 'WARNING', label: 'Alarm',
+      since: new Date(2026, 11, 11, 22, 40).toISOString(), detail: 'Platte über 85 % belegt.', checkId: null, mountpoint: '/' }, now)
+    expect(text).toBe([
+      'VPS Controller, Stand 13.12. 12:24',
+      'DiskHigh: Alarm, offen seit 11.12. 22:40 (1 T 13 h)',
+      'Platte über 85 % belegt.',
+      'Laufwerk: /',
+      'Bitte prüfen und beheben.',
+    ].join('\n'))
+    expect(handoffText({ kind: 'CHECK', severity: 'PROBLEM', name: 'Shop', state: 'DOWN', label: 'Ausgefallen', since: null, detail: null, checkId: 1 }, now))
+      .toBe('VPS Controller, Stand 13.12. 12:24\nShop: Ausgefallen\nBitte prüfen und beheben.')
   })
 })

@@ -1,4 +1,4 @@
-import type { OutageCause, CheckHistory, DirectoryReport, DockerDiskReport, DriftReport, FilesystemReport, ChecksReport, ContainerReport, ContainerView, HistoryBucket, HostSnapshot, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemRange, SystemReport } from './types'
+import type { OverviewIncident, OutageCause, CheckHistory, DirectoryReport, DockerDiskReport, DriftReport, FilesystemReport, ChecksReport, ContainerReport, ContainerView, HistoryBucket, HostSnapshot, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemRange, SystemReport } from './types'
 
 /** Any answer that is not the expected report counts as unreachable — never a silent empty list. */
 async function loadReport<T>(
@@ -343,4 +343,18 @@ export function dayLanes(outages: { start: string; end: string | null }[], open:
     lanes.push({ start: d.toISOString(), segments, outages: count, open: openHere })
   }
   return lanes
+}
+/**
+ * Plain text for handing an incident to the server operator (pasted into a chat): what, since when, how long,
+ * the cause as reported. The controller only reads, so the fix is always someone else's step.
+ */
+export function handoffText(inc: OverviewIncident, checkedAt: string): string {
+  const at = (iso: string) => `${new Date(iso).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit' })} ${hhmm(iso)}`
+  return [
+    `VPS Controller, Stand ${at(checkedAt)}`,
+    `${inc.name}: ${inc.label}${inc.since ? `, offen seit ${at(inc.since)} (${sinceDuration(inc.since, checkedAt)})` : ''}`,
+    inc.detail ?? '',
+    inc.mountpoint ? `Laufwerk: ${inc.mountpoint}` : '',
+    'Bitte prüfen und beheben.',
+  ].filter(Boolean).join('\n')
 }

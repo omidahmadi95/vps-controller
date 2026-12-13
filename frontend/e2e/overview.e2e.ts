@@ -209,3 +209,17 @@ test('Volume-Alarm springt zu Laufwerke', async ({ page }) => {
   await page.getByRole('button', { name: 'Zu Laufwerke' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Laufwerke' })).toBeVisible()
 })
+
+test('Übergabe kopieren legt den Vorfall als Text in die Zwischenablage', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => { (window as unknown as { copied: string }).copied = t } } })
+  })
+  await open(page, reports.problem)
+  const button = page.getByRole('button', { name: 'Übergabe kopieren' })
+  await button.click()
+  await expect(page.getByRole('button', { name: 'Kopiert' })).toBeVisible()
+  const copied = await page.evaluate(() => (window as unknown as { copied: string }).copied)
+  expect(copied).toContain('api.example.org: Ausgefallen, offen seit')
+  expect(copied).toContain('HTTP 503 (erwartet 200-399)')
+  await expect(page.getByRole('button', { name: 'Übergabe kopieren' })).toBeVisible({ timeout: 5000 })
+})

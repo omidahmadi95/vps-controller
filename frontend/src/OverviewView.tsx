@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
-import { CircleCheck, CircleHelp, Clock, ExternalLink, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { CircleCheck, CircleHelp, Clock, Copy, ExternalLink, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { IncidentSeverity, Load, OverviewIncident, OverviewReport, OverviewSource, OutageCause, RecentOutage } from './types'
-import { ageText, clock, dayLanes, duration, hhmm, loadOutage, sinceDuration } from './load'
+import { ageText, clock, dayLanes, duration, handoffText, hhmm, loadOutage, sinceDuration } from './load'
 import type { Lane } from './load'
 import { portainerContainerUrl } from './config'
 import { Alert } from './state'
@@ -80,9 +80,22 @@ function IncidentRow({ inc, checkedAt, onShowDienste, onShowLaufwerke }: { inc: 
         {logsUrl && <a className="btn" href={logsUrl}><ExternalLink size={14} strokeWidth={1.6} aria-hidden="true" />Logs in Portainer</a>}
         {inc.kind === 'CHECK' && <button type="button" className="btn" onClick={onShowDienste}>Zum Dienst</button>}
         {inc.mountpoint && onShowLaufwerke && <button type="button" className="btn" onClick={onShowLaufwerke}>Zu Laufwerke</button>}
+        {inc.kind !== 'SOURCE' && <HandoffButton inc={inc} checkedAt={checkedAt} />}
       </div>
     </article>
   )
+}
+
+/** Copies a ready handoff for the operator; the button says what happened, a screen reader hears it once. */
+function HandoffButton({ inc, checkedAt }: { inc: OverviewIncident; checkedAt: string }) {
+  const [done, setDone] = useState<'' | 'Kopiert' | 'Kopieren nicht möglich'>('')
+  const copy = () => {
+    const reset = () => setTimeout(() => setDone(''), 2500)
+    if (!navigator.clipboard) { setDone('Kopieren nicht möglich'); reset(); return }
+    navigator.clipboard.writeText(handoffText(inc, checkedAt))
+      .then(() => setDone('Kopiert'), () => setDone('Kopieren nicht möglich')).finally(reset)
+  }
+  return <button type="button" className="btn" onClick={copy} aria-live="polite"><Copy size={14} strokeWidth={1.6} aria-hidden="true" />{done || 'Übergabe kopieren'}</button>
 }
 
 /** A stale expectation is not an outage: one muted line, never a card that competes with a real incident. */
