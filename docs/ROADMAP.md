@@ -138,9 +138,19 @@ Read the server inventory without write access and compare expected services wit
 - Not covered: containers that are neither in the inventory's agent section nor in the rule are invisible to this
   comparison — deriving "this is an agent" from a name is the guess the project forbids.
 
-## Phase 4 — Incident timeline (planned)
+## Phase 4 — Incident timeline (active)
 
 Persist and explain state transitions, outage duration and relevant technical context without building a ticketing system.
+
+### First slice (2026-12-12)
+
+- Every past outage in the Schichtbuch opens its cause on demand: `GET /api/checks/{id}/outage?from&to` groups the
+  stored failed probes of that window by message (count, first, last) in one indexed query.
+- `FailureHint` names where in the chain a failure points, only where the evidence proves it: 502/504 = the proxy
+  answered and the service behind it did not, 52x = Cloudflare could not reach the server, a timeout, an
+  unresolvable name. Unknown codes get no hint instead of a guess.
+- Open: the response-time series around an outage, and container transitions (Docker keeps no history the
+  controller could read; that needs its own record).
 
 ## Phase 5 — Private device access (planned)
 

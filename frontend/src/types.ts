@@ -104,6 +104,16 @@ export interface RecentOutage {
   failures: number
 }
 
+export interface OutageCause {
+  statusCode: number | null
+  message: string
+  /** where in the chain the failure points; null when the evidence does not say */
+  hint: string | null
+  count: number
+  first: string
+  last: string
+}
+
 export interface OverviewReport {
   checkedAt: string
   status: OverviewStatus

@@ -1,4 +1,4 @@
-import type { CheckHistory, DockerDiskReport, DriftReport, FilesystemReport, ChecksReport, ContainerReport, ContainerView, HistoryBucket, HostSnapshot, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemRange, SystemReport } from './types'
+import type { OutageCause, CheckHistory, DockerDiskReport, DriftReport, FilesystemReport, ChecksReport, ContainerReport, ContainerView, HistoryBucket, HostSnapshot, Load, MetricKey, MetricPoint, OverviewCounts, OverviewReport, OverviewStatus, SystemRange, SystemReport } from './types'
 
 /** Any answer that is not the expected report counts as unreachable — never a silent empty list. */
 async function loadReport<T>(
@@ -153,6 +153,20 @@ export function metricText(key: MetricKey, v: number): string {
 }
 
 /** 24 h history buckets for one check; null when the strip cannot be shown (kept out of the page state). */
+/** Why one outage happened; null on any failure, so the entry simply says it could not load. */
+export async function loadOutage(o: { checkId: number; start: string; end: string | null }, fetchFn: typeof fetch = fetch): Promise<OutageCause[] | null> {
+  const q = new URLSearchParams({ from: o.start, ...(o.end ? { to: o.end } : {}) })
+  try {
+    const res = await fetchFn(`/api/checks/${o.checkId}/outage?${q}`)
+    const body = (await res.json().catch(() => null)) as { causes?: unknown } | null
+    if (res.ok && body && Array.isArray(body.causes) && body.causes.every((c) => !!c && typeof c.message === 'string'
+      && typeof c.count === 'number' && typeof c.first === 'string')) return body.causes as OutageCause[]
+  } catch {
+    // network error: same as an unreadable answer
+  }
+  return null
+}
+
 export async function loadHistory(id: number, fetchFn: typeof fetch = fetch): Promise<HistoryBucket[] | null> {
   try {
     const res = await fetchFn(`/api/checks/${id}/history?hours=24`)

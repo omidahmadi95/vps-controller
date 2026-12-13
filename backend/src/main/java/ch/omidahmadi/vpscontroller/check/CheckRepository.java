@@ -256,6 +256,24 @@ public class CheckRepository {
                 .param("id", checkId).param("from", timestamp(from)).query(BUCKET).list();
     }
 
+    /** The failed probes of one window, one row per distinct message, earliest first. */
+    public record Cause(Integer statusCode, String error, int count, Instant first, Instant last) {
+    }
+
+    public List<Cause> causes(long checkId, Instant from, Instant to) {
+        return jdbc.sql("""
+                        select status_code, error, count(*) as n, min(checked_at) as first, max(checked_at) as last
+                        from check_result
+                        where check_id = :id and not ok and checked_at >= :from and checked_at <= :to
+                        group by status_code, error
+                        order by first
+                        """)
+                .param("id", checkId).param("from", timestamp(from)).param("to", timestamp(to))
+                .query((rs, n) -> new Cause((Integer) rs.getObject("status_code"), rs.getString("error"), rs.getInt("n"),
+                        rs.getTimestamp("first").toInstant(), rs.getTimestamp("last").toInstant()))
+                .list();
+    }
+
     // --- mapping -----------------------------------------------------------
 
     private static CheckDefinition definition(ResultSet rs) throws SQLException {

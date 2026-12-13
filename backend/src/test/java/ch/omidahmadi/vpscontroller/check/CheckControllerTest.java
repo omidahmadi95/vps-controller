@@ -96,4 +96,33 @@ class CheckControllerTest {
         return CheckView.of(id, name, "https://" + name.toLowerCase() + ".example.org/health", state,
                 FIXED.minusSeconds(60), FIXED.minusSeconds(30), 525, null, "HTTP 525 (erwartet 200-399)", 0.0, 61.3);
     }
+
+    @Test
+    void outageGroupsCausesWithAHintAndDefaultsToNow() throws Exception {
+        given(clock.instant()).willReturn(FIXED);
+        given(repository.exists(3)).willReturn(true);
+        Instant from = FIXED.minusSeconds(3600);
+        given(repository.causes(3, from, FIXED)).willReturn(List.of(
+                new CheckRepository.Cause(502, "HTTP 502 (erwartet 200-399)", 4, from, from.plusSeconds(120)),
+                new CheckRepository.Cause(null, null, 1, from.plusSeconds(150), from.plusSeconds(150))));
+
+        mvc.perform(get("/api/checks/3/outage").param("from", from.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.to").value("2026-11-23T10:00:00Z"))
+                .andExpect(jsonPath("$.causes[0].hint").value("Proxy erreicht den Dienst dahinter nicht"))
+                .andExpect(jsonPath("$.causes[0].count").value(4))
+                .andExpect(jsonPath("$.causes[1].message").value("Fehlgeschlagen"))
+                .andExpect(jsonPath("$.causes[1].hint").isEmpty());
+    }
+
+    @Test
+    void outageRejectsBackwardOrOverlongWindowsAndUnknownChecks() throws Exception {
+        given(clock.instant()).willReturn(FIXED);
+        mvc.perform(get("/api/checks/3/outage").param("from", FIXED.toString()).param("to", FIXED.minusSeconds(1).toString()))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/checks/3/outage").param("from", FIXED.minus(java.time.Duration.ofDays(9)).toString()))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/checks/99/outage").param("from", FIXED.minusSeconds(60).toString()))
+                .andExpect(status().isNotFound());
+    }
 }

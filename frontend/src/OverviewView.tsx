@@ -1,7 +1,7 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { CircleCheck, CircleHelp, Clock, ExternalLink, Route, TriangleAlert, type LucideIcon } from 'lucide-react'
-import type { IncidentSeverity, Load, OverviewIncident, OverviewReport, OverviewSource, RecentOutage } from './types'
-import { ageText, byDay, hhmm, railDay, clock, duration, sinceDuration, sinceText } from './load'
+import type { IncidentSeverity, Load, OverviewIncident, OverviewReport, OverviewSource, OutageCause, RecentOutage } from './types'
+import { ageText, byDay, hhmm, railDay, clock, duration, loadOutage, sinceDuration, sinceText } from './load'
 import { portainerContainerUrl } from './config'
 import { Alert } from './state'
 
@@ -112,6 +112,13 @@ function IncidentCard({ inc, checkedAt, onShowDienste }: { inc: OverviewIncident
 }
 
 function PastOutage({ outage }: { outage: RecentOutage }) {
+  const [causes, setCauses] = useState<OutageCause[] | null | 'loading' | undefined>(undefined)
+  const id = `cause-${outage.checkId}-${outage.start}`
+  const toggle = () => {
+    if (causes !== undefined) return setCauses(undefined)
+    setCauses('loading')
+    void loadOutage(outage).then(setCauses)
+  }
   return (
     <div className="entry">
       <time dateTime={outage.start}>{hhmm(outage.start)}</time>
@@ -121,7 +128,22 @@ function PastOutage({ outage }: { outage: RecentOutage }) {
         <div className="ev-m">
           <span>{outage.failures} fehlgeschlagene {outage.failures === 1 ? 'Prüfung' : 'Prüfungen'}</span>
           <span>{outage.end ? `erholt ${hhmm(outage.end)}` : 'offen'}</span>
+          <button type="button" className="cause-btn" aria-expanded={causes !== undefined} aria-controls={id} onClick={toggle}>Ursache</button>
         </div>
+        {causes !== undefined && (
+          <div id={id} className="causes" aria-live="polite">
+            {causes === 'loading' ? <span className="hint">Lädt …</span>
+              : causes === null ? <span className="hint">Ursache nicht abrufbar</span>
+                : causes.length === 0 ? <span className="hint">Keine Fehlermeldung gespeichert</span>
+                  : <ul>{causes.map((c) => (
+                    <li key={`${c.message}-${c.first}`}>
+                      <span className="mono">{c.message}</span>
+                      {c.hint && <span className="cause-hint">{c.hint}</span>}
+                      <span className="cause-n">{c.count}× · {c.first === c.last ? hhmm(c.first) : `${hhmm(c.first)}–${hhmm(c.last)}`}</span>
+                    </li>
+                  ))}</ul>}
+          </div>
+        )}
       </div>
     </div>
   )

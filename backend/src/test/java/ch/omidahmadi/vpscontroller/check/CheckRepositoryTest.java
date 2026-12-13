@@ -234,4 +234,19 @@ class CheckRepositoryTest {
         return new CheckSpec(name, url, Duration.ofSeconds(60), Duration.ofSeconds(10),
                 StatusRanges.parse(List.of("200-399")), 2, 1);
     }
+
+    @Test
+    void causesGroupFailuresOfTheWindowByMessage() {
+        repository.sync(List.of(spec("Shop", "https://shop.example.org/health")), NOW);
+        long id = idOf("Shop");
+        repository.insertResult(id, NOW.minusSeconds(400), new ProbeResult(false, 502, 10L, "HTTP 502 (erwartet 200-399)"));
+        repository.insertResult(id, NOW.minusSeconds(300), new ProbeResult(false, null, null, "Zeitüberschreitung nach 10 s"));
+        repository.insertResult(id, NOW.minusSeconds(200), new ProbeResult(false, 502, 12L, "HTTP 502 (erwartet 200-399)"));
+        repository.insertResult(id, NOW.minusSeconds(100), new ProbeResult(true, 200, 40L, null));
+        repository.insertResult(id, NOW.minusSeconds(900), new ProbeResult(false, 500, 9L, "outside the window"));
+
+        assertThat(repository.causes(id, NOW.minusSeconds(400), NOW)).containsExactly(
+                new CheckRepository.Cause(502, "HTTP 502 (erwartet 200-399)", 2, NOW.minusSeconds(400), NOW.minusSeconds(200)),
+                new CheckRepository.Cause(null, "Zeitüberschreitung nach 10 s", 1, NOW.minusSeconds(300), NOW.minusSeconds(300)));
+    }
 }

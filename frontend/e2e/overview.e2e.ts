@@ -94,6 +94,40 @@ test('Ruhig mit Vorgeschichte: Ausfälle stehen unter ihrem Tag, nichts doppelt'
   expect(errors).toEqual([])
 })
 
+test('Vergangener Ausfall: Ursache auf Klick, mit Deutung und Zeitraum', async ({ page }) => {
+  let asked = ''
+  await page.route('**/api/checks/7/outage*', (r) => {
+    asked = r.request().url()
+    return r.fulfill({ json: { checkId: 7, from: '2026-11-27T04:33:54Z', to: '2026-11-27T04:35:55Z', causes: [
+      { statusCode: 502, message: 'HTTP 502 (erwartet 200-399)', hint: 'Proxy erreicht den Dienst dahinter nicht', count: 3, first: '2026-11-27T04:33:54Z', last: '2026-11-27T04:34:54Z' },
+      { statusCode: null, message: 'Zeitüberschreitung nach 10 s', hint: null, count: 1, first: '2026-11-27T04:35:24Z', last: '2026-11-27T04:35:24Z' },
+    ] } })
+  })
+  const errors = await open(page, { ...reports.calm, recentOutages: reports.problem.recentOutages })
+  const button = page.getByRole('button', { name: 'Ursache' })
+  await expect(button).toHaveAttribute('aria-expanded', 'false')
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await button.click()
+  const causes = page.locator('.causes li')
+  await expect(causes).toHaveCount(2)
+  await expect(causes.first()).toContainText('HTTP 502 (erwartet 200-399)')
+  await expect(causes.first()).toContainText('Proxy erreicht den Dienst dahinter nicht')
+  await expect(causes.first()).toContainText('3×')
+  expect(asked).toContain('from=2026-11-27T04%3A33%3A54Z')
+  expect(asked).toContain('to=2026-11-27T04%3A35%3A55Z')
+  await button.click()
+  await expect(causes).toHaveCount(0)
+  expect(await noHorizontalOverflow(page)).toBe(true)
+  expect(errors).toEqual([])
+})
+
+test('Vergangener Ausfall: Ursache nicht abrufbar ist ein Satz, kein leerer Kasten', async ({ page }) => {
+  await page.route('**/api/checks/7/outage*', (r) => r.fulfill({ status: 404, json: { detail: 'weg' } }))
+  await open(page, { ...reports.calm, recentOutages: reports.problem.recentOutages })
+  await page.getByRole('button', { name: 'Ursache' }).click()
+  await expect(page.locator('.causes')).toHaveText('Ursache nicht abrufbar')
+})
+
 test('Veraltete Erwartung: sichtbar als Hinweis, nicht als Vorfall', async ({ page }) => {
   const errors = await open(page, reports.staleExpectation)
   // The 13-hour critical alert was making the operator look at a container that was decommissioned on purpose.

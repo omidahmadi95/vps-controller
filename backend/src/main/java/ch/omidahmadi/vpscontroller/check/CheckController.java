@@ -1,6 +1,7 @@
 package ch.omidahmadi.vpscontroller.check;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -30,8 +31,17 @@ public class CheckController {
     public record BucketView(Instant start, int total, int failed, Long avgLatencyMs) {
     }
 
+    public record CauseView(Integer statusCode, String message, String hint, int count, Instant first, Instant last) {
+    }
+
+    public record OutageView(long checkId, Instant from, Instant to, List<CauseView> causes) {
+    }
+
     public record HistoryView(long checkId, Instant from, Instant to, List<BucketView> buckets) {
     }
+
+    // The overview lists seven days; one more so an outage that began just before the window still fits.
+    private static final Duration MAX_OUTAGE = Duration.ofDays(8);
 
     private final CheckRepository repository;
     private final Clock clock;
@@ -49,6 +59,23 @@ public class CheckController {
                         .thenComparing(CheckView::name))
                 .toList();
         return new CheckReport(now, sorted);
+    }
+
+    /** Why one outage happened: the failed probes between {@code from} and {@code to} (default now), grouped by message. */
+    @GetMapping("/checks/{id}/outage")
+    public OutageView outage(@PathVariable long id, @RequestParam Instant from, @RequestParam(required = false) Instant to) {
+        Instant end = to == null ? clock.instant() : to;
+        if (!from.isBefore(end) || Duration.between(from, end).compareTo(MAX_OUTAGE) > 0) {
+            throw new IllegalArgumentException("Zeitraum muss vorwärts laufen und höchstens 8 Tage lang sein");
+        }
+        if (!repository.exists(id)) {
+            throw new CheckNotFoundException(id);
+        }
+        List<CauseView> causes = repository.causes(id, from, end).stream()
+                .map(c -> new CauseView(c.statusCode(), c.error() == null ? "Fehlgeschlagen" : c.error(),
+                        FailureHint.of(c.statusCode(), c.error()), c.count(), c.first(), c.last()))
+                .toList();
+        return new OutageView(id, from, end, causes);
     }
 
     @GetMapping("/checks/{id}/history")
